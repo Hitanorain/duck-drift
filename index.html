@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>鸭鸭漂流记 Duck Drift</title>
-<meta name="description" content="鸭鸭漂流记 Duck Drift：小鸭子鸭鸭还不会游泳，要坐在会浮的东西上漂回妈妈的窝。拔掉木塞、挖开泥土、选对会浮的小船，看水涨船高、木头浮石头沉。">
+<meta name="description" content="鸭鸭漂流记 Duck Drift：小鸭子鸭鸭还不会游泳，要坐在会浮的东西上漂回妈妈的窝。拔掉木塞、挖开泥土、选对会浮的小船，吹风扬帆、系上气球、用海绵和磁铁帮忙，看水涨船高、木头浮石头沉。">
 <meta name="theme-color" content="#7cc8ff">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%237cc8ff'/%3E%3Crect y='40' width='64' height='24' fill='%234fa6f0'/%3E%3Cpath d='M14 40h36l-4 9H18z' fill='%23c98a4b'/%3E%3Cellipse cx='31' cy='33' rx='11' ry='8' fill='%23ffd43b'/%3E%3Ccircle cx='38' cy='23' r='7' fill='%23ffd43b'/%3E%3Cpath d='M44 23l7 2-7 3z' fill='%23ff8a1f'/%3E%3Ccircle cx='40' cy='21' r='1.6' fill='%233b3326'/%3E%3C/svg%3E">
 <style>
@@ -57,9 +57,11 @@
 
   /* 选关 */
   #select .card { max-width: 720px; }
-  .wtabs { display: flex; gap: 6px; justify-content: center; margin: 4px 0 14px; flex-wrap: wrap; }
-  .wtabs button { padding: 6px 10px; border-radius: 999px; font-size: 14px; white-space: nowrap; background: rgba(120, 90, 40, .1); display: inline-flex; flex-direction: column; align-items: center; line-height: 1.2; }
-  .wtabs button small { font-size: 11px; opacity: .7; font-weight: 600; }
+  .wtabs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin: 4px 0 14px; }
+  @media (max-width: 640px) { .wtabs button small { display: none !important; } .wtabs button { white-space: normal !important; font-size: 12px !important; padding: 5px 4px !important; } }
+  .wtabs button { min-width: 0; padding: 6px 6px; border-radius: 999px; font-size: 14px; white-space: nowrap; background: rgba(120, 90, 40, .1); display: inline-flex; flex-direction: column; align-items: center; line-height: 1.2; }
+  .wtabs button small { max-width: 100%; overflow: hidden; text-overflow: ellipsis; font-size: 11px; opacity: .7; font-weight: 600; }
+  html[lang=en] .wtabs button { font-size: 12px; }
   .wtabs button.on { background: #5fcf4f; color: #fff; box-shadow: 0 4px 0 #2b8a2f; }
   .wtabs button.lock { opacity: .55; }
   .lvgrid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; }
@@ -187,7 +189,7 @@ body:not(.hall-hide) #hudL{visibility:hidden}
 
 <script>
 'use strict';
-const VERSION = 'v0.2.1';
+const VERSION = 'v0.3.0';
 const $ = s => document.querySelector(s);
 // ===================== 物理模拟（不碰 DOM，node 里也能跑） =====================
 // SIM-BEGIN
@@ -204,9 +206,13 @@ const SIM = { G: 0.02, HR: 1.6, RHO0: 2.2, K: 0.05, KN: 0.1, VMAX: 0.85, DAMP: 0
   // 机械
   BALL_G: 0.02, BALL_E: 0.2, HIT_P: 2.0, LEVER_HIT: 0.35, RHO_N: 1.9,
   // 小船（鸭鸭坐的木盆、荷叶……）：BOAT_G 重力，RHO_ROW 一格满满的水有几滴，PAD_V 鸭鸭划水的速度，DUCK_M 鸭鸭有多重
-  BOAT_G: 0.012, RHO_ROW: 2.0, PAD_V: 0.1, DUCK_M: 2.5, BOARD_X: 5, HOME_Y: 4.5, STAR_R: 2, STEP_UP: .6, RISE_CALM: .012, PAD_FLOAT: .2 };
+  BOAT_G: 0.012, RHO_ROW: 2.0, PAD_V: 0.1, DUCK_M: 2.5, BOARD_X: 5, HOME_Y: 4.5, STAR_R: 2, STEP_UP: .6, RISE_CALM: .012, PAD_FLOAT: .2,
+  // 风帆：SAIL_PUSH 风推帆船的力气；气球：BAL_LIFT 一个气球能托起多重，BAL_H 飞得越高托力越小（差 BAL_H 行就没有了）
+  SAIL_PUSH: .012, SAIL_V: .15, BAL_LIFT: 5, BAL_H: 60, AIR_V: .13,
+  // 海绵一步最多吸 / 挤几滴水；磁铁够得着多远；潮水一步最多涨落几滴
+  SPONGE_IN: 4, SPONGE_OUT: 3, MAG_R: 12, MAG_BOAT: 20, MAG_V: .2, TIDE_RATE: 3, TIDE_RHO: 2.1 };
 // 小船的材料：dens 是和水比的密度（小于 1 会浮），木头 0.4、石头 2.5……
-const MATS = { tub: .4, leaf: .25, stone: 2.5, ice: .7, melon: .55, brick: 2.2, iron: 6, log: .45 };
+const MATS = { tin: .4, tub: .4, leaf: .25, stone: 2.5, ice: .7, melon: .55, brick: 2.2, iron: 6, log: .45 };
 
 function distSeg(px, py, ax, ay, bx, by) {
   const dx = bx - ax, dy = by - ay, l = dx * dx + dy * dy;
@@ -262,7 +268,10 @@ function makeWorld(def) {
     if (o.t === 'mill') { r.spin = 0; r.total = 0; r.ang = 0; r.open = false; }
     if (o.t === 'fire' || o.t === 'cold') r.pr = 1.9;
     if (o.t === 'mirror') r.a = o.a || 0;
-    if (o.t === 'boat') { r.vx = 0; r.vy = 0; r.dens = o.dens ?? MATS[o.mat || 'tub']; r.sub = 0; r.cargo = 0; r.held = -1; r.duck = !!o.duck; r.wet = 0; r.x0 = o.x; r.y0 = o.y; }
+    if (o.t === 'boat') { r.vx = 0; r.vy = 0; r.dens = o.dens ?? MATS[o.mat || 'tub']; r.sub = 0; r.cargo = 0; r.held = -1; r.duck = !!o.duck; r.wet = 0; r.x0 = o.x; r.y0 = o.y; r.lift = 0; r.nb = 0; }
+    if (o.t === 'balloon') { r.x0 = o.x; r.y0 = o.y; r.on = o.on ?? -1; r.t0 = -99; r.back = 0; }
+    if (o.t === 'sponge') { r.x0 = o.x; r.y0 = o.y; r.r = o.r || 2.6; r.cap = o.cap || 120; r.store = 0; r.held = -1; r.wetN = 0; }
+    if (o.t === 'magnet') r.off = false;
     return r;
   });
   const of = t => w.objs.filter(o => o.t === t);
@@ -270,6 +279,8 @@ function makeWorld(def) {
   if (!w.duck) { const b = w.boats.find(b => b.duck); w.duck = { x: b ? b.x : -99, y: b ? b.y : -99, on: b ? b.k : -1 }; }
   w.balls = of('ball'); w.levers = of('lever'); w.clouds = of('cloud'); w.fluffs = of('fluff'); w.mills = of('mill'); w.thorns = of('thorn');
   w.camps = of('camp'); w.heaters = w.objs.filter(o => o.t === 'fire' || o.t === 'cold'); w.solids = w.objs.filter(o => o.pr);
+  w.balloons = of('balloon'); w.sponges = of('sponge'); w.magnets = of('magnet'); w.moon = of('moon')[0] || null;
+  w.balloons.forEach(o => tieAt(w, o));
   w.catcher = w.clouds.find(c => c.catch) || null;
   w.sun = w.objs.find(o => o.t === 'sun') || def.sun || null;
   w.thermo = frozen > 0 || w.heaters.length > 0 || !!def.cold || !!w.sun;
@@ -616,7 +627,8 @@ function objStep(w) {
     if (s) c.vx += gx * SIM.CLOUD_PUSH;
     c.vx *= 1 - SIM.CLOUD_DRAG; c.x += c.vx;
     if (c.x < c.x0) { c.x = c.x0; c.vx = 0; } if (c.x > c.x1) { c.x = c.x1; c.vx = 0; }
-    if (c.store > 0 && w.step >= (c.delay || 0) && w.step % SIM.RAIN_EVERY === 0) {
+    c.raining = c.store > 0 && (!c.at || (c.x > c.at[0] && c.x < c.at[1]));   // at：乌云飘到这一段上面才下雨
+    if (c.raining && w.step >= (c.delay || 0) && w.step % (c.every || SIM.RAIN_EVERY) === 0) {
       const rx = c.x + (hp(w, c.k, 5) - .5) * c.w * .7, ry = c.y + 2.2;
       if (!solid(w.grid, rx, ry) && addP(w, rx, ry, 0, .15)) c.store--;
     }
@@ -641,6 +653,10 @@ function objStep(w) {
     }
     if (!m.open && m.need && (m.burst ? m.spin >= m.need : m.total >= m.need)) { m.open = true; if (m.gate != null) popWood(w, m.gate); w.ev.push({ t: 'mill', m }); }
   }
+  for (const m of w.magnets) magnetStep(w, m);
+  for (const o of w.balloons) balloonStep(w, o);
+  for (const o of w.sponges) spongeStep(w, o);
+  if (w.moon) tideStep(w, w.moon);
   for (const b of w.boats) boatStep(w, b);
   for (const b of w.balls) ballStep(w, b);
   for (let i = 0; i < w.balls.length; i++) for (let j = i + 1; j < w.balls.length; j++) ballPair(w.balls[i], w.balls[j]);
@@ -703,6 +719,109 @@ function ballPair(a, b) {
   const j = -(1 + SIM.BALL_E) * vn / (ia + ib);
   a.vx -= j * ia * nx; a.vy -= j * ia * ny; b.vx += j * ib * nx; b.vy += j * ib * ny;
 }
+// ---------- 气球：点一下系到船上，船就变轻、飞起来；再点一下就“砰”地破掉 ----------
+const BAL_FLY = 25;   // 从架子上飞到船上要几步
+function tieAt(w, o) {   // 系在船上的气球在哪里
+  const b = w.boats.find(b => b.k === o.on); if (!b) return;
+  const all = w.balloons.filter(q => q.on === o.on && !q.gone), n = all.length, i = all.indexOf(o);
+  o.tx = b.x + (i - (n - 1) / 2) * 2.3; o.ty = b.y - b.h / 2 - 8 - (i % 2) * 1.7;
+  const p = Math.min(1, (w.step - o.t0) / BAL_FLY);
+  if (p < 1) { o.x += (o.tx - o.x) * .18; o.y += (o.ty - o.y) * .18; } else { o.x = o.tx; o.y = o.ty; }
+}
+function balloonStep(w, o) {
+  if (o.gone) { if (o.back && w.step >= o.back) { o.gone = false; o.back = 0; o.on = -1; o.x = o.x0; o.y = o.y0; } return; }   // 架子上的气球破了，过一会儿又有一个新的
+  if (o.on >= 0) tieAt(w, o);
+}
+function tapBalloon(w, o) {
+  if (o.gone || w.home) return 0;
+  if (o.on < 0) {
+    if (w.duck && w.duck.on < 0) return 0;   // 鸭鸭还没上船
+    const b = w.boats.find(b => b.duck) || w.boats[0]; if (!b) return 0;
+    o.on = b.k; o.t0 = w.step; w.ev.push({ t: 'tie', o }); return 1;
+  }
+  if (w.step - o.t0 < BAL_FLY) return 0;   // 刚系上，手指连点两下不会弄破
+  o.gone = true; if (o.on >= 0 && !w.def.objs[o.k].on && w.def.objs[o.k].on !== 0) o.back = w.step + 120;
+  o.on = -1; w.ev.push({ t: 'bang', x: o.x, y: o.y, c: o.c }); return 1;
+}
+// ---------- 海绵：放进水里吸饱水，拿到没水的地方松开手就挤出来，挤完自己回到架子上 ----------
+function spongeStep(w, o) {
+  const R = o.r + .8, R2 = R * R; let near = 0;
+  for (let i = w.n - 1; i >= 0; i--) {
+    const dx = w.x[i] - o.x, dy = w.y[i] - o.y; if (dx * dx + dy * dy >= R2) continue;
+    near++;
+  }
+  o.wetN = near;
+  const held = o.held >= w.step;
+  if (o.squeeze) {   // 正在挤：挤完为止
+    if (held) o.squeeze = false;
+    else {
+      for (let k = 0; k < SIM.SPONGE_OUT && o.store > 0; k++) {
+        const x = o.x + (hp(w, k, 7) - .5) * o.r * 1.4, y = o.y + o.r * .9 + (k % 2) * .4;
+        if (addP(w, solid(w.grid, x, y) ? o.x : x, solid(w.grid, x, y) ? o.y : y, 0, .1)) o.store--;
+      }
+      if (o.store <= 0) o.squeeze = false;
+      return;
+    }
+  }
+  if (near > 6 && o.store < o.cap) {   // 泡在水里：吸水
+    let c = 0;
+    for (let i = w.n - 1; i >= 0 && c < SIM.SPONGE_IN && o.store < o.cap; i--) {
+      const dx = w.x[i] - o.x, dy = w.y[i] - o.y; if (dx * dx + dy * dy >= R2) continue;
+      killP(w, i); o.store++; c++;
+    }
+    if (o.store >= o.cap) w.ev.push({ t: 'full', o });
+    o.dip = true; return;
+  }
+  if (near > 6) o.dip = true;
+  if (held) { if (near < 3) o.dip = false; return; }
+  if (o.dip) return;                                   // 吸饱了，在水里等着，等人来拿
+  o.dip = false;
+  if (o.store > 0) { o.squeeze = true; w.ev.push({ t: 'squeeze', o }); return; }
+  o.x += (o.x0 - o.x) * .08; o.y += (o.y0 - o.y) * .08;   // 空海绵回到架子上
+}
+// ---------- 磁铁：只吸铁做的东西（铁皮船、铁球、铁门），木头和石头不理它 ----------
+const magPole = m => [m.x, m.y + 2.4];
+function magnetStep(w, m) {
+  if (m.off) return;
+  const [px, py] = magPole(m), near = w.balls.filter(b => b.stuck === m.k);   // 已经吸住的
+  for (const b of w.balls) {
+    if (b.mat !== 'iron' || near.length >= (m.cap || 1) || near.includes(b)) continue;   // cap：一次最多吸几个球
+    const dx = px - b.x, dy = py + b.r - b.y, d = Math.hypot(dx, dy);
+    if (d >= SIM.MAG_R) continue;
+    if (d < 1.6) near.push(b);
+    else { b.vx += dx / d * .055; b.vy += dy / d * .055; b.vx *= .94; b.vy *= .94; }
+  }
+  near.forEach((b, i) => {
+    const x = px + (i - (near.length - 1) / 2) * b.r * 2, y = py + b.r;
+    if (circleHits(w, { x, y, r: b.r - .1 })) { b.stuck = -1; return; }   // 被墙挡住，掉下来
+    if (b.stuck !== m.k) { b.stuck = m.k; w.ev.push({ t: 'stick', b }); }
+    b.x = x; b.y = y; b.vx = b.vy = 0; b.held = w.step;
+  });
+  for (let k = 0; k < w.wood.length; k++) {   // 铁门
+    const wd = w.wood[k]; if (wd.gone || wd.f !== 'm') continue;
+    const [bx, by, bw, bh] = wd.b, dx = Math.max(bx - px, 0, px - bx - bw), dy = Math.max(by - py, 0, py - by - bh);
+    if (dx < 1 && dy < SIM.MAG_R * .6) { popWood(w, k); w.ev.push({ t: 'mdoor', k }); }
+  }
+}
+const magPull = (w, b) => {   // 磁铁拉铁皮船
+  for (const m of w.magnets) { if (m.off) continue; const dx = m.x - b.x, dy = b.y - m.y; if (Math.abs(dx) < SIM.MAG_BOAT && dy > 0 && dy < 20) return Math.max(-1, Math.min(1, dx * .25)) * SIM.MAG_V; }
+  return null;
+};
+// ---------- 潮水：月亮靠近大海（往下拖），海水就涨；月亮离远，海水就退 ----------
+const moonK = m => (m.y - m.rail[1]) / (m.rail[3] - m.rail[1]);   // 0 = 离得最远，1 = 最近
+function tideStep(w, m) {
+  const T = w.def.tide, [bx, by, bw, bh] = T.box, k = moonK(m), row = T.lo + (T.hi - T.lo) * k;
+  if (w.tideN == null || w.step % 10 === 0) {
+    let c = 0; const r0 = Math.floor(row), f = 1 - (row - r0);
+    for (let cy = Math.max(by, r0); cy < by + bh; cy++) for (let cx = bx; cx < bx + bw; cx++) if (w.grid[cy * GW + cx] === EMPTY) c += cy === r0 ? f : 1;
+    w.tideN = c * SIM.TIDE_RHO;
+  }
+  let have = 0; for (let i = 0; i < w.n; i++) if (w.x[i] >= bx && w.x[i] < bx + bw && w.y[i] >= by - 3 && w.y[i] < by + bh) have++;
+  const diff = w.tideN - have; w.tideDir = diff > 25 ? 1 : diff < -25 ? -1 : 0;
+  const [sx, sy, sw, sh] = T.src;
+  if (diff > 4) for (let c = 0; c < SIM.TIDE_RATE; c++) { const x = sx + hp(w, c, 13) * sw, y = sy + hp(w, c, 29) * sh; if (!solid(w.grid, x, y)) addP(w, x, y); }
+  else if (diff < -4) { let c = 0; for (let i = w.n - 1; i >= 0 && c < SIM.TIDE_RATE; i--) if (w.x[i] >= sx && w.x[i] < sx + sw && w.y[i] >= sy && w.y[i] < sy + sh) { killP(w, i); c++; } }
+}
 // ---------- 小船：鸭鸭坐的木盆、荷叶、冰块……（不会转，就是一个长方形） ----------
 function boxHit(w, x0, y0, x1, y1) {
   const g = w.grid, cx0 = Math.floor(x0 + .02), cx1 = Math.floor(x1 - .02), cy0 = Math.floor(y0 + .02), cy1 = Math.floor(y1 - .02);
@@ -712,7 +831,8 @@ function boxHit(w, x0, y0, x1, y1) {
   }
   return false;
 }
-const boatHit = (w, b, x, y) => boxHit(w, x - b.w / 2, y - b.h / 2, x + b.w / 2, y + b.h / 2);
+const boatHit = (w, b, x, y) => boxHit(w, x - b.w / 2, y - b.h / 2, x + b.w / 2, y + b.h / 2)
+  || (b.nb > 0 && boxHit(w, x - 2, y - b.h / 2 - 10.5, x + 2, y - b.h / 2));   // 头上的气球也会碰到石头
 const RC = new Float32Array(128), RE = new Float32Array(128);
 // 船边上的水有多高：数一数船左右两边每一行有几滴水，从下往上加 → 水面在哪一行；返回吃水深度（0 = 没碰到水，h = 整个泡在水里）
 function boatWater(w, b) {
@@ -760,9 +880,14 @@ function boatLoad(w, b) {
 function boatStep(w, b) {
   const d = boatWater(w, b), frac = d / b.h; b.sub = frac;
   if (b.held >= w.step) { b.vx = b.vy = 0; return; }
-  const fe = boatLoad(w, b) / (b.w * b.h); b.fe = fe;
+  const load = boatLoad(w, b);
+  // 气球往上拉：飞得越高，托力越小，所以气球越多停得越高
+  b.nb = 0; for (const o of w.balloons) if (o.on === b.k && !o.gone && w.step - o.t0 >= BAL_FLY) b.nb++;
+  b.lift = b.nb * SIM.BAL_LIFT * Math.max(0, Math.min(1.1, 1 - (w.surf - b.y) / SIM.BAL_H));
+  const fe = Math.max(.02, (load - b.lift) / (b.w * b.h)); b.fe = fe;
   // 浮力：泡进水里的部分越多，往上托得越多；船越重，要泡得越深才托得住
-  b.vy += SIM.BOAT_G * (1 - frac / fe);
+  b.vy += SIM.BOAT_G * (1 - frac * b.w * b.h / load - b.lift / load) * (b.nb ? 1.6 : 1);
+  if (b.nb) b.vy *= .965;
   if (frac > 0) b.vy *= 1 - .1 * Math.min(1, frac * 3);
   // 水流推着船走；鸭鸭在船上、船浮起来了，就朝家的方向划
   const nest = w.def.nest;
@@ -772,9 +897,20 @@ function boatStep(w, b) {
   let tx = b.flow * Math.min(1, b.wetN / 20) * (calm ? 1 : .25);
   b.paddle = false;
   const aground = b.ground && fe > 1;   // 太重浮不起来、沉在底上：划不动
-  if (b.duck && frac > SIM.PAD_FLOAT && !aground && calm && !(b.jam > 2) && !w.home && nest) { const dx = nest[0] - b.x; if (Math.abs(dx) > 1) { tx += Math.sign(dx) * SIM.PAD_V; b.paddle = true; } }
+  const pad = !b.sail && b.mat !== 'tin';   // 帆船靠风、铁皮船靠磁铁，鸭鸭不划
+  if (pad && b.duck && frac > SIM.PAD_FLOAT && !aground && calm && !(b.jam > 2) && !w.home && nest) { const dx = nest[0] - b.x; if (Math.abs(dx) > 1) { tx += Math.sign(dx) * SIM.PAD_V; b.paddle = true; } }
   if (aground || b.jam > 2) b.vx *= .6;
-  else if (frac > .05) b.vx += (tx - b.vx) * .06;
+  else if (frac > .05) b.vx += (tx - b.vx) * (b.sail ? .012 : .06);
+  else if (b.nb && !b.ground) {   // 挂着气球飞在天上：鸭鸭扇翅膀，慢慢往家飞
+    const dx = nest && b.duck && pad && !w.home ? nest[0] - b.x : 0; b.paddle = Math.abs(dx) > 1;
+    b.vx += (Math.max(-1, Math.min(1, dx * .3)) * SIM.AIR_V - b.vx) * .04;
+  }
+  if (b.sail && !aground) {
+    const [gx] = gustAt(w, b.x, b.y - b.h / 2 - 4, SIM.GUST_R + 4);
+    b.gust = (b.gust || 0) * .9 + gx * .1;
+    if (frac > .05) b.vx = Math.max(-SIM.SAIL_V, Math.min(SIM.SAIL_V, b.vx + gx * SIM.SAIL_PUSH));
+  }
+  if (b.mat === 'tin' && frac > .05 && !aground) { const v = magPull(w, b); if (v != null) b.vx += (v - b.vx) * .1; }
   const sp = Math.max(Math.abs(b.vx), Math.abs(b.vy)), ns = Math.max(1, Math.ceil(sp / .25));
   let ground = false, jam = false;
   for (let s = 0; s < ns; s++) {
@@ -818,7 +954,7 @@ function pushBoats(w) {
 }
 // 球（石头、苹果）碰到船：球被推开，船被撞一下
 // 木盆、石盆是空心的：石头可以放进盆里（盆底在 tubFloor），不会顶到桥
-const isTub = b => !b.mat || b.mat === 'tub' || b.mat === 'stone';
+const isTub = b => !b.mat || b.mat === 'tub' || b.mat === 'tin' || b.mat === 'stone';
 const tubFloor = b => b.y + b.h / 2 - b.h * .35;
 const inTub = (b, o) => isTub(b) && Math.abs(o.x - b.x) < b.w / 2 - .3 && o.y < b.y + b.h / 2 && o.y > b.y - b.h / 2 - o.r * 1.6;
 function ballBoat(o, b) {
@@ -929,7 +1065,7 @@ function projRail(o, x, y) {
   let t = l ? ((x - ax) * dx + (y - ay) * dy) / l : 0; t = Math.max(0, Math.min(1, t));
   return [ax + dx * t, ay + dy * t];
 }
-// 一个动作：[步数, 种类, ...]  0 挖土 x y  1 拔木塞 k  2 拖动物件 k x y  3 转镜子 k 角度  4 吹风 x y dx dy  5 剪绳子 k  6 点掉物件 k（pop 的云）  7 点一下落地的种子 k（跳起来）
+// 一个动作：[步数, 种类, ...]  0 挖土 x y  1 拔木塞 k  2 拖动物件 k x y  3 转镜子 k 角度  4 吹风 x y dx dy  5 剪绳子 k  6 点掉物件 k（pop 的云）  7 点一下落地的种子 k（跳起来）  8 点气球 k（系上 / 弄破）  9 开关磁铁 k
 function applyAction(w, e) {
   switch (e[1]) {
     case 0: return digAt(w, e[2], e[3], SIM.DIG_R);
@@ -940,6 +1076,7 @@ function applyAction(w, e) {
         if (o.t === 'boat' ? o.duck || boatHit(w, o, e[3], e[4]) : circleHits(w, { x: e[3], y: e[4], r: o.r })) return 0;
         o.x = e[3]; o.y = e[4]; o.vx = o.vy = 0; o.held = w.step + 2; return 1;
       }
+      if (o.t === 'sponge') { if (circleHits(w, { x: e[3], y: e[4], r: 1.6 })) return 0; o.x = e[3]; o.y = e[4]; o.held = w.step + 2; return 1; }
       const [x, y] = projRail(o, e[3], e[4]); o.x = x; o.y = y; if (o.t === 'cloud') o.vx = 0; return 1;
     }
     case 3: w.objs[e[2]].a = e[3]; return 1;
@@ -947,6 +1084,8 @@ function applyAction(w, e) {
     case 5: { const b = w.objs[e[2]]; if (!b.rope) return 0; b.rope = null; w.ev.push({ t: 'cut', b }); return 1; }
     case 6: { const o = w.objs[e[2]]; if (!o.pop || o.gone) return 0; o.gone = true; w.ev.push({ t: 'poof', o }); return 1; }
     case 7: { const f = w.objs[e[2]]; if (f.t !== 'fluff' || f.stick || f.pop > 0 || w.fluffDone) return 0; f.vy = -SIM.FLUFF_HOP; f.land = false; w.ev.push({ t: 'fly' }); return 1; }
+    case 8: return tapBalloon(w, w.objs[e[2]]);
+    case 9: { const m = w.objs[e[2]]; if (m.t !== 'magnet' || !m.sw) return 0; m.off = !m.off; for (const b of w.balls) if (b.stuck === m.k) b.stuck = -1; w.ev.push({ t: 'msw', m }); return 1; }
   }
   return 0;
 }
@@ -967,9 +1106,11 @@ function hintActions(def) {
         for (let s = 0; s <= n; s++) out.push([t, 0, ax + (bx - ax) * s / n, ay + (by - ay) * s / n]);
       }
     } else if (h.k === 'drag') {
-      const o = def.objs[h.o];
-      for (let s = 1; s <= 10; s++) out.push([t + s, 2, h.o, o.x + (h.to[0] - o.x) * s / 10, o.y + (h.to[1] - o.y) * s / 10]);
-    } else if (h.k === 'rot') out.push([t, 3, h.o, h.a]);
+      const o = def.objs[h.o], pts = [h.from || [o.x, o.y], ...(h.via || []), h.to], st = h.st || 10;   // from：第二次拖的时候从哪里开始；via：中间绕过的点；st：每一段走几步
+      for (let i = 0; i < pts.length - 1; i++) for (let s = 1; s <= st; s++) out.push([t + i * st + s, 2, h.o, pts[i][0] + (pts[i + 1][0] - pts[i][0]) * s / st, pts[i][1] + (pts[i + 1][1] - pts[i][1]) * s / st]);
+    } else if (h.k === 'bal') out.push([t, 8, h.o]);
+    else if (h.k === 'sw') out.push([t, 9, h.o]);
+    else if (h.k === 'rot') out.push([t, 3, h.o, h.a]);
     else if (h.k === 'cut') out.push([t, 5, h.o]);
     else if (h.k === 'wind' && !h.rel) {
       for (let r = 0; r < (h.n || 1); r++) {
@@ -1436,6 +1577,421 @@ const LEVELS = [
     hint: [{ k: 'drag', o: 0, to: [13, 10] }, [[24.5, 27]], [[24.5, 40.5]]], ht: [0, 300, 500],
     tip: { zh: '冬天要过去啦！化冰、放水、再放掉一点水，送鸭鸭回家！', en: 'Winter is ending! Melt the ice, let the water in, then let a little out!' },
     know: { e: '🌸', zh: '春天来了，冰雪化成水，鸭鸭又能漂来漂去啦！', en: 'Spring melts the snow, and the duckling can float again!', w: ['spring', '春天'] } },
+  // ===== 💨 风儿吹呀吹 =====（wind: true：在天空里划就是吹风；boat 的 sail: true 是帆船，鸭鸭不划，要靠风）
+  { name: { zh: '吹一吹', en: 'Blow, Wind, Blow' }, wind: true,
+    shapes: [{ k: 'E', b: [14, 36, 72, 7] }],
+    water: [[14, 38, 72, 5]],
+    objs: [{ t: 'boat', mat: 'tub', sail: true, x: 22, y: 39, w: 10, h: 3, duck: true }], nest: [87.5, 36],
+    bugs: [[42, 34], [58, 34], [74, 34]],
+    hint: [{ k: 'wind', p: [[10, 28], [90, 28]], n: 9, gap: 40 }],
+    tip: { zh: '这是一只帆船。用手指在天空里往右划，吹一阵风，把它吹回家！', en: 'This is a sailboat. Swipe across the sky to make wind and blow it home!' },
+    know: { e: '⛵', zh: '风推着船帆，帆船就往前走。', en: 'Wind pushes the sail, and the boat moves.', w: ['wind', '风'] } },
+  { name: { zh: '右边有星星，左边是家', en: 'Stars Right, Home Left' }, wind: true,
+    shapes: [{ k: 'E', b: [14, 36, 72, 7] }],
+    water: [[14, 38, 72, 5]],
+    objs: [{ t: 'boat', mat: 'tub', sail: true, x: 56, y: 39, w: 10, h: 3, duck: true }], nest: [12.5, 36],
+    bugs: [[76, 34], [42, 34], [28, 34]],
+    hint: [{ k: 'wind', p: [[30, 28], [92, 28]], n: 2, gap: 40 }, { k: 'wind', p: [[92, 28], [8, 28]], n: 7, gap: 50 }], ht: [0, 300],
+    tip: { zh: '往右吹，船就往右走；往左吹，船就往左走。先去拿星星，再回家吧！', en: 'Blow right to go right, blow left to go left. Get the star first, then sail home!' },
+    know: { e: '↔️', zh: '风往哪边吹，帆船就往哪边走。', en: 'The sailboat goes the way the wind blows.', w: ['blow', '吹'] } },
+  { name: { zh: '乌云下雨', en: 'Rain Cloud' }, wind: true,
+    shapes: [{ k: 'E', b: [30, 36, 40, 6] }],
+    objs: [{ t: 'cloud', x: 12, y: 12, w: 15, rain: 330, every: 2, at: [36, 64], x0: 10, x1: 56 }, { t: 'boat', mat: 'tub', x: 38, y: 40.5, w: 9, h: 3, duck: true }], nest: [71.5, 36],
+    bugs: [[46, 37], [55, 37], [64, 37]],
+    hint: [{ k: 'wind', p: [[3, 13], [52, 13]], n: 4, gap: 30 }],
+    tip: { zh: '池塘是干的，天上有一朵大乌云。把它吹到池塘上面，让它下雨！', en: 'The pond is dry, but there is a big rain cloud. Blow it over the pond!' },
+    know: { e: '🌧️', zh: '乌云里装满了小水滴，落下来就是雨。', en: 'Dark clouds are full of tiny drops. When they fall, it rains.', w: ['rain', '雨'] } },
+  { name: { zh: '风车开闸', en: 'Windmill Gate' }, wind: true,
+    shapes: [{ k: 'D', b: [0, 20, 26, 16] }, { k: 'E', b: [3, 22, 17, 13] }, { k: 'E', b: [20, 29, 6, 5] }, { k: 'E', b: [26, 36, 48, 7] }],
+    wood: [[20, 28, 3, 7, 'g']], water: [[3, 22, 17, 13]],
+    objs: [{ t: 'mill', x: 90, y: 21, r: 7, need: 45, gate: 0 }, { t: 'boat', mat: 'tub', x: 42, y: 41.5, w: 9, h: 3, duck: true }], nest: [76, 36],
+    bugs: [[50, 36.5], [59, 36.5], [68, 36.5]],
+    hint: [{ k: 'wind', p: [[72, 20], [98, 20]], n: 6, gap: 20 }],
+    tip: { zh: '闸门锁住了。对着风车吹风，风车转起来，闸门就开啦！', en: 'The gate is locked. Blow on the windmill. When it spins, the gate opens!' },
+    know: { e: '🌬️', zh: '风有力气，能让风车转起来干活。', en: 'Wind is strong. It can turn a windmill to do work.', w: ['windmill', '风车'] } },
+  { name: { zh: '挖条沟，再吹风', en: 'Dig, Then Blow' }, wind: true,
+    shapes: [{ k: 'E', b: [8, 36, 38, 7] }, { k: 'E', b: [54, 36, 34, 7] }],
+    water: [[8, 38, 38, 5], [54, 38, 34, 5]],
+    objs: [{ t: 'boat', mat: 'tub', sail: true, x: 18, y: 39, w: 9, h: 3, duck: true }], nest: [89.5, 36],
+    bugs: [[36, 34], [66, 34], [80, 34]],
+    hint: [[[47, 38.5], [53, 38.5]], { k: 'wind', p: [[6, 28], [94, 28]], n: 10, gap: 40 }], ht: [0, 60],
+    tip: { zh: '泥土挡住了路。先挖一条沟，再吹风让帆船开过去！', en: 'Dirt is in the way. Dig a ditch first, then blow the sailboat across!' },
+    know: { e: '⛏️', zh: '路通了，风才能把船送到家。', en: 'Clear the way, then the wind can bring the boat home.', w: ['sail', '船帆'] } },
+  { name: { zh: '放水扬帆', en: 'Fill and Sail' }, wind: true,
+    shapes: [{ k: 'D', b: [74, 20, 26, 16] }, { k: 'E', b: [80, 22, 17, 13] }, { k: 'E', b: [74, 29, 6, 5] }, { k: 'E', b: [22, 36, 52, 7] }],
+    wood: [[77, 28, 3, 7]], water: [[80, 22, 17, 13]],
+    objs: [{ t: 'boat', mat: 'tub', sail: true, x: 60, y: 41.5, w: 10, h: 3, duck: true }], nest: [20.5, 36],
+    bugs: [[50, 36.5], [40, 36.5], [30, 36.5]],
+    hint: [[[78.5, 31]], { k: 'wind', p: [[72, 29], [14, 29]], n: 6, gap: 50 }], ht: [0, 260],
+    tip: { zh: '没有水，帆船吹不动。先拔木塞放水，再往左吹风！', en: 'No water, no sailing. Pull the plug first, then blow to the left!' },
+    know: { e: '🌊', zh: '船浮起来以后，轻轻一吹就能走。', en: 'Once a boat floats, even a gentle wind can move it.', w: ['boat', '小船'] } },
+  { name: { zh: '风车抽水', en: 'Windmill Pump' }, wind: true,
+    shapes: [{ k: 'E', b: [3, 36, 12, 18] }, { k: 'E', b: [28, 36, 42, 5] }],
+    water: [[3, 38, 12, 16]],
+    objs: [{ t: 'mill', x: 21, y: 21, r: 7, pump: { src: [3, 38, 12, 16], out: [30, 34], v: .2 } }, { t: 'boat', mat: 'tub', x: 42, y: 39.5, w: 9, h: 3, duck: true }], nest: [71.5, 36],
+    bugs: [[50, 37], [58, 37], [65, 37]],
+    hint: [{ k: 'wind', p: [[6, 20], [36, 20]], n: 16, gap: 12 }],
+    tip: { zh: '水在深深的井里。一直吹风，让风车把水抽上来！', en: 'The water is down in a well. Keep blowing and the windmill pumps it up!' },
+    know: { e: '🚰', zh: '风车转呀转，能把井里的水抽上来。', en: 'A turning windmill can pump water up from a well.', w: ['pump', '抽水'] } },
+  { name: { zh: '帆船太重了', en: 'Heavy Sailboat' }, wind: true,
+    shapes: [{ k: 'E', b: [14, 36, 72, 5] }],
+    water: [[14, 37.5, 72, 3.5]],
+    objs: [{ t: 'boat', mat: 'tub', sail: true, x: 26, y: 39, w: 10, h: 4, duck: true },
+      { t: 'ball', mat: 'stone', x: 23.6, y: 37.4, r: 2.2, m: 24, drag: true }, { t: 'ball', mat: 'stone', x: 28.4, y: 37.4, r: 2.2, m: 24, drag: true }], nest: [87.5, 36],
+    bugs: [[45, 36], [60, 36], [75, 36]],
+    hint: [{ k: 'drag', o: 1, to: [4, 33] }, { k: 'drag', o: 2, to: [9, 33] }, { k: 'wind', p: [[12, 28], [92, 28]], n: 7, gap: 50 }], ht: [0, 20, 80],
+    tip: { zh: '船里石头太多，沉在水底，风也吹不动。先把石头拿出来！', en: 'Too many stones! The boat is stuck on the bottom. Take them out, then blow!' },
+    know: { e: '🪶', zh: '轻轻的东西，风一吹就动；重重的东西吹不动。', en: 'Wind moves light things easily. Heavy things stay put.', w: ['easy', '容易'] } },
+  { name: { zh: '两朵乌云', en: 'Two Rain Clouds' }, wind: true,
+    shapes: [{ k: 'E', b: [26, 36, 48, 9] }, { k: 'R', b: [50, 40, 24, 5] }],
+    objs: [{ t: 'cloud', x: 11, y: 11, w: 14, rain: 320, every: 2, at: [30, 70], x0: 9, x1: 42 }, { t: 'cloud', x: 89, y: 11, w: 14, rain: 320, every: 2, at: [30, 70], x0: 58, x1: 91 },
+      { t: 'boat', mat: 'tub', x: 37, y: 43.5, w: 9, h: 3, duck: true }], nest: [76, 36],
+    bugs: [[44, 37], [56, 36], [66, 36]],
+    hint: [{ k: 'wind', p: [[3, 12], [40, 12]], n: 4, gap: 30 }, { k: 'wind', p: [[97, 12], [60, 12]], n: 4, gap: 30 }], ht: [0, 200],
+    tip: { zh: '前面有台阶，一朵云的雨不够。把两朵乌云都吹过来！', en: 'There is a step, and one cloud is not enough. Blow both clouds over the pond!' },
+    know: { e: '☁️', zh: '下的雨越多，池塘里的水就越高。', en: 'The more it rains, the higher the pond gets.', w: ['cloud', '云'] } },
+  { name: { zh: '大风航行', en: 'The Big Voyage' }, wind: true,
+    shapes: [{ k: 'D', b: [0, 18, 24, 18] }, { k: 'E', b: [3, 20, 15, 14] }, { k: 'E', b: [18, 28, 6, 5] }, { k: 'E', b: [24, 36, 50, 7] }],
+    wood: [[18, 27, 3, 7, 'g']], water: [[3, 20, 15, 14]],
+    objs: [{ t: 'mill', x: 90, y: 21, r: 7, need: 45, gate: 0 }, { t: 'boat', mat: 'tub', sail: true, x: 36, y: 41.5, w: 10, h: 3, duck: true }], nest: [75.5, 36],
+    bugs: [[48, 36.5], [57, 36.5], [66, 36.5]],
+    hint: [{ k: 'wind', p: [[72, 20], [98, 20]], n: 6, gap: 20 }, { k: 'wind', p: [[26, 30], [80, 30]], n: 7, gap: 50 }], ht: [0, 420],
+    tip: { zh: '先吹风车打开闸门，等帆船浮起来，再吹帆船！', en: 'Blow the windmill to open the gate. When the boat floats, blow the sail!' },
+    know: { e: '💨', zh: '同样的风，能转风车，也能推帆船。', en: 'The same wind can turn a windmill and push a sail.', w: ['strong', '有力气'] } },
+  // ===== 🎈 气球小船 =====（balloon：on = 一开始系在第几个物件（小船）上；没写 on 的在架子上，点一下系到鸭鸭的船上，再点一下弄破）
+  { name: { zh: '砰！落下来', en: 'Pop and Land' },
+    shapes: [{ k: 'E', b: [26, 36, 54, 7] }],
+    water: [[26, 37, 54, 6]],
+    objs: [{ t: 'boat', mat: 'tub', x: 38, y: 16, w: 9, h: 3, duck: true }, { t: 'balloon', x: 34, y: 6, on: 0, c: 0 }, { t: 'balloon', x: 37, y: 6, on: 0, c: 1 }, { t: 'balloon', x: 39, y: 6, on: 0, c: 2 }, { t: 'balloon', x: 42, y: 6, on: 0, c: 3 }], nest: [82, 36],
+    bugs: [[52, 14], [68, 14], [79, 30]],
+    hint: [{ k: 'bal', o: 1 }, { k: 'bal', o: 2 }], ht: [440, 450],
+    tip: { zh: '气球带着鸭鸭飞上了天！点一点气球，砰，让木盆慢慢落下来！', en: 'Balloons lifted the duckling into the sky! Tap balloons to pop them and float down!' },
+    know: { e: '🎈', zh: '气球少了，拉不动木盆，木盆就落下来。', en: 'Fewer balloons can not hold the tub, so it comes down.', w: ['balloon', '气球'] } },
+  { name: { zh: '飞过石墙', en: 'Over the Wall' },
+    shapes: [{ k: 'E', b: [18, 36, 62, 8] }, { k: 'R', b: [47, 32, 5, 12] }],
+    water: [[18, 37, 29, 7], [52, 37, 28, 7]],
+    objs: [{ t: 'boat', mat: 'tub', x: 32, y: 37.5, w: 9, h: 3, duck: true }, { t: 'balloon', x: 4, y: 25, c: 0 }, { t: 'balloon', x: 8.5, y: 25, c: 1 }, { t: 'balloon', x: 13, y: 25, c: 2 }], nest: [82, 36],
+    bugs: [[42, 29], [49.5, 27], [68, 30]],
+    hint: [{ k: 'bal', o: 1 }, { k: 'bal', o: 2 }, { k: 'bal', o: 3 }, { k: 'bal', o: 1 }], ht: [0, 15, 30, 640],
+    tip: { zh: '石墙挡住了路。点一点气球，把它们系在木盆上，飞过去！', en: 'A stone wall is in the way. Tap the balloons to tie them on and fly over!' },
+    know: { e: '🆙', zh: '气球比空气轻，会带着东西往上飞。', en: 'Balloons are lighter than air, so they lift things up.', w: ['fly', '飞'] } },
+  { name: { zh: '更高的墙', en: 'A Taller Wall' },
+    shapes: [{ k: 'E', b: [22, 36, 58, 8] }, { k: 'R', b: [48, 21, 5, 23] }],
+    water: [[22, 37, 26, 7], [53, 37, 27, 7]],
+    objs: [{ t: 'boat', mat: 'tub', x: 34, y: 37.5, w: 9, h: 3, duck: true }, { t: 'balloon', x: 3.5, y: 25, c: 0 }, { t: 'balloon', x: 8, y: 25, c: 1 }, { t: 'balloon', x: 12.5, y: 25, c: 2 }, { t: 'balloon', x: 17, y: 25, c: 3 }], nest: [82, 36],
+    bugs: [[43, 26], [50.5, 14], [68, 18]],
+    hint: [{ k: 'bal', o: 1 }, { k: 'bal', o: 2 }, { k: 'bal', o: 3 }, { k: 'bal', o: 4 }, { k: 'bal', o: 1 }, { k: 'bal', o: 2 }], ht: [0, 15, 30, 45, 760, 775],
+    tip: { zh: '这堵墙好高！三个气球够不够？多系几个试试！', en: 'This wall is tall! Are three balloons enough? Try tying on more!' },
+    know: { e: '🔢', zh: '气球越多，飞得越高。', en: 'More balloons, higher flight.', w: ['high', '高'] } },
+  { name: { zh: '飞出枯井', en: 'Out of the Well' },
+    shapes: [{ k: 'E', b: [36, 36, 14, 18] }],
+    objs: [{ t: 'boat', mat: 'tub', x: 43, y: 52.5, w: 9, h: 3, duck: true }, { t: 'balloon', x: 14, y: 25, c: 1 }, { t: 'balloon', x: 19, y: 25, c: 2 }, { t: 'balloon', x: 24, y: 25, c: 3 }], nest: [66, 36],
+    bugs: [[43, 46], [43, 38], [56, 28]],
+    hint: [{ k: 'bal', o: 1 }, { k: 'bal', o: 2 }, { k: 'bal', o: 3 }, { k: 'bal', o: 1 }], ht: [0, 15, 30, 620],
+    tip: { zh: '鸭鸭掉进了没有水的枯井。没有水，也有办法上来！', en: 'The duckling is in a dry well. No water? There is another way up!' },
+    know: { e: '💡', zh: '水能把木盆托起来，气球也能把木盆拉起来。', en: 'Water can lift the tub from below. Balloons can lift it from above.', w: ['idea', '办法'] } },
+  { name: { zh: '飞得太高', en: 'Too High!' },
+    shapes: [{ k: 'E', b: [18, 36, 62, 8] }, { k: 'R', b: [47, 32, 5, 12] }, { k: 'R', b: [47, 0, 5, 14] }],
+    water: [[18, 37, 29, 7], [52, 37, 28, 7]],
+    objs: [{ t: 'boat', mat: 'tub', x: 28, y: 16, w: 9, h: 3, duck: true }, { t: 'balloon', x: 24, y: 6, on: 0, c: 0 }, { t: 'balloon', x: 27, y: 6, on: 0, c: 1 }, { t: 'balloon', x: 29, y: 6, on: 0, c: 2 }, { t: 'balloon', x: 32, y: 6, on: 0, c: 3 },
+      { t: 'balloon', x: 5, y: 25, c: 4 }, { t: 'balloon', x: 10, y: 25, c: 1 }], nest: [82, 36],
+    bugs: [[40, 28], [49.5, 27], [68, 30]],
+    hint: [{ k: 'bal', o: 1 }, { k: 'bal', o: 2 }], ht: [120, 780],
+    tip: { zh: '四个气球飞得太高，被石头挡住了。弄破一个，从中间的洞飞过去！', en: 'Four balloons fly too high and hit the rock. Pop just one and go through the gap!' },
+    know: { e: '🎯', zh: '不多不少，刚刚好，才能飞过石洞。', en: 'Not too many, not too few. Just right gets you through.', w: ['through', '穿过'] } },
+  { name: { zh: '石头拉不动', en: 'Stone on Board' },
+    shapes: [{ k: 'E', b: [18, 36, 62, 8] }, { k: 'R', b: [47, 28, 5, 16] }],
+    water: [[18, 37.5, 29, 6.5], [52, 37.5, 28, 6.5]],
+    objs: [{ t: 'boat', mat: 'tub', x: 32, y: 38, w: 10, h: 4, duck: true }, { t: 'ball', mat: 'stone', x: 32, y: 36.4, r: 2.2, m: 14, drag: true },
+      { t: 'balloon', x: 28, y: 26, on: 0, c: 0 }, { t: 'balloon', x: 31, y: 26, on: 0, c: 1 }, { t: 'balloon', x: 33, y: 26, on: 0, c: 2 }, { t: 'balloon', x: 35, y: 26, on: 0, c: 3 }, { t: 'balloon', x: 37, y: 26, on: 0, c: 4 }], nest: [82, 36],
+    bugs: [[42, 30], [49.5, 20], [66, 22]],
+    hint: [{ k: 'drag', o: 1, to: [8, 33] }, { k: 'bal', o: 2 }, { k: 'bal', o: 3 }], ht: [0, 740, 755],
+    tip: { zh: '有五个气球，木盆还是飞不起来。看看盆里有什么？', en: 'Five balloons and the tub still will not fly. What is inside it?' },
+    know: { e: '🪨', zh: '东西越重，越难飞起来。', en: 'The heavier it is, the harder it is to lift.', w: ['inside', '里面'] } },
+  { name: { zh: '山顶的家', en: 'Nest on the Hill' },
+    shapes: [{ k: 'E', b: [14, 36, 40, 8] }, { k: 'D', b: [64, 21, 36, 15] }],
+    water: [[14, 37, 40, 7]],
+    objs: [{ t: 'boat', mat: 'tub', x: 38, y: 37.5, w: 9, h: 3, duck: true }, { t: 'balloon', x: 3, y: 25, c: 0 }, { t: 'balloon', x: 7.5, y: 25, c: 1 }, { t: 'balloon', x: 12, y: 25, c: 2 }, { t: 'balloon', x: 16.5, y: 25, c: 3 }], nest: [82, 21],
+    bugs: [[50, 28], [60, 15], [72, 15]],
+    hint: [{ k: 'bal', o: 1 }, { k: 'bal', o: 2 }, { k: 'bal', o: 3 }, { k: 'bal', o: 4 }, { k: 'bal', o: 1 }], ht: [0, 15, 30, 45, 720],
+    tip: { zh: '今天鸭妈妈在高高的山顶上等。要系几个气球才能飞上去呢？', en: 'Mommy is waiting on top of the hill. How many balloons do you need?' },
+    know: { e: '⛰️', zh: '想去高的地方，就要更大的力气往上拉。', en: 'To get up high, you need a stronger pull.', w: ['hill', '小山'] } },
+  { name: { zh: '两个气球够吗', en: 'Only Two Balloons' }, pick: true,
+    shapes: [{ k: 'E', b: [32, 36, 48, 8] }, { k: 'R', b: [58, 24, 5, 20] }],
+    water: [[32, 37, 26, 7], [63, 37, 17, 7]], duck: [30, 36],
+    objs: [{ t: 'boat', mat: 'tub', x: 8, y: 34.5, w: 9, h: 3, drag: true }, { t: 'boat', mat: 'leaf', x: 21, y: 35.25, w: 9, h: 1.5, drag: true }, { t: 'balloon', x: 5, y: 22, c: 0 }, { t: 'balloon', x: 11, y: 22, c: 2 }], nest: [82, 36],
+    bugs: [[50, 24], [60.5, 9], [72, 10]],
+    hint: [{ k: 'drag', o: 1, to: [38, 35.8] }, { k: 'bal', o: 2 }, { k: 'bal', o: 3 }, { k: 'bal', o: 2 }], ht: [0, 100, 120, 760],
+    tip: { zh: '只有两个气球。木盆和荷叶，哪个轻，哪个飞得起来？', en: 'You only have two balloons. Tub or leaf: which is light enough to fly?' },
+    know: { e: '🍃', zh: '荷叶很轻，两个气球就能带它飞。', en: 'A leaf is so light that two balloons can lift it.', w: ['two', '两个'] } },
+  { name: { zh: '轻一点，过浅滩', en: 'Lighter Over the Rocks' },
+    shapes: [{ k: 'E', b: [14, 36, 72, 8] }, { k: 'R', b: [44, 40, 12, 4] }],
+    water: [[14, 37.5, 72, 6.5]],
+    objs: [{ t: 'boat', mat: 'tub', x: 72, y: 38.8, w: 10, h: 4, duck: true }, { t: 'ball', mat: 'stone', x: 72, y: 37.2, r: 2.2, m: 19 },
+      { t: 'balloon', x: 88, y: 24, c: 0 }, { t: 'balloon', x: 92.5, y: 24, c: 2 }, { t: 'balloon', x: 97, y: 24, c: 3 }], nest: [12.5, 36],
+    bugs: [[50, 37.5], [36, 37.5], [24, 37.5]],
+    hint: [{ k: 'bal', o: 2 }, { k: 'bal', o: 3 }, { k: 'bal', o: 4 }], ht: [60, 75, 90],
+    tip: { zh: '石头卡在盆里拿不出来，过不了浅滩。用气球把船拉轻一点！', en: 'That stone is stuck in the tub, so it drags on the rocks. Balloons can make it lighter!' },
+    know: { e: '🪶', zh: '气球帮忙往上拉，船就浮得高一点。', en: 'Balloons help pull up, so the boat floats higher.', w: ['help', '帮忙'] } },
+  { name: { zh: '气球大冒险', en: 'Balloon Adventure' },
+    shapes: [{ k: 'E', b: [18, 36, 64, 8] }, { k: 'R', b: [38, 21, 4, 23] }, { k: 'R', b: [64, 32, 4, 12] }, { k: 'R', b: [64, 0, 4, 14] }],
+    water: [[18, 37, 20, 7], [42, 37, 22, 7], [68, 37, 14, 7]],
+    objs: [{ t: 'boat', mat: 'tub', x: 26, y: 37.5, w: 9, h: 3, duck: true }, { t: 'balloon', x: 2.5, y: 25, c: 0 }, { t: 'balloon', x: 6.5, y: 25, c: 1 }, { t: 'balloon', x: 10.5, y: 25, c: 2 }, { t: 'balloon', x: 14.5, y: 25, c: 3 }], nest: [84, 36],
+    bugs: [[40, 13], [54, 13], [66, 27]],
+    hint: [{ k: 'bal', o: 1 }, { k: 'bal', o: 2 }, { k: 'bal', o: 3 }, { k: 'bal', o: 4 }, { k: 'bal', o: 1 }, { k: 'bal', o: 2 }], ht: [0, 15, 30, 45, 480, 1000],
+    tip: { zh: '先高高地飞过石墙，再降低一点钻过石洞，最后落下来回家！', en: 'Fly high over the wall, drop lower to go through the gap, then land at home!' },
+    know: { e: '🎢', zh: '多一个气球升高，少一个气球降低。', en: 'One more balloon goes up. One less comes down.', w: ['down', '下'] } },
+  // ===== 🧽 海绵吸吸水 =====（sponge：cap 能装几滴水；放进水里吸，拿到没水的地方松手就挤出来，挤完自己回去）
+  { name: { zh: '海绵搬水', en: 'Sponge Carries Water' },
+    shapes: [{ k: 'E', b: [6, 36, 20, 9] }, { k: 'R', b: [26, 36, 12, 9] }, { k: 'E', b: [38, 36, 32, 5] }],
+    water: [[6, 37, 20, 8]],
+    objs: [{ t: 'sponge', x: 32, y: 31, r: 3, cap: 150 }, { t: 'boat', mat: 'tub', x: 46, y: 39.5, w: 9, h: 3, duck: true }], nest: [71.5, 36],
+    bugs: [[52, 37], [59, 37], [66, 37]],
+    hint: [{ k: 'drag', o: 0, to: [16, 39] }, { k: 'drag', o: 0, from: [16, 39], via: [[18, 29]], to: [56, 29] }], ht: [0, 90],
+    tip: { zh: '把海绵拖进水里，它会吸饱水。再拖到干干的池塘上面，松开手！', en: 'Drag the sponge into the water to fill it up. Then let go above the dry pond!' },
+    know: { e: '🧽', zh: '海绵有很多小洞洞，能吸好多水。', en: 'A sponge has lots of tiny holes that soak up water.', w: ['sponge', '海绵'] } },
+  { name: { zh: '吸低一点', en: 'Soak It Lower' },
+    shapes: [{ k: 'E', b: [26, 36, 56, 8] }, { k: 'R', b: [46, 32, 9, 5] }],
+    water: [[26, 37.5, 56, 6.5]],
+    objs: [{ t: 'sponge', x: 90, y: 30, r: 3.4, cap: 230 }, { t: 'boat', mat: 'tub', x: 70, y: 37.5, w: 9, h: 3, duck: true }], nest: [24.5, 36],
+    bugs: [[50.5, 39.5], [40, 38.5], [32, 38.5]],
+    hint: [{ k: 'drag', o: 0, to: [76, 39.5] }],
+    tip: { zh: '桥太矮，木盆钻不过去。用海绵把水吸掉一点！', en: 'The bridge is too low. Soak up some water with the sponge!' },
+    know: { e: '⬇️', zh: '海绵吸走了水，水面就变低了。', en: 'The sponge takes water away, so the water gets lower.', w: ['soak', '吸水'] } },
+  { name: { zh: '搬两趟', en: 'Two Trips' },
+    shapes: [{ k: 'E', b: [4, 36, 24, 14] }, { k: 'R', b: [28, 36, 10, 14] }, { k: 'E', b: [38, 36, 40, 8] }, { k: 'R', b: [58, 40, 20, 4] }],
+    water: [[4, 37, 24, 13]],
+    objs: [{ t: 'sponge', x: 33, y: 30, r: 3.2, cap: 190 }, { t: 'boat', mat: 'tub', x: 46, y: 42.5, w: 9, h: 3, duck: true }], nest: [79.5, 36],
+    bugs: [[52, 38], [63, 37], [72, 37]],
+    hint: [{ k: 'drag', o: 0, to: [14, 41] }, { k: 'drag', o: 0, from: [14, 41], via: [[16, 28]], to: [50, 28] }, { k: 'drag', o: 0, from: [50, 28], via: [[16, 28]], to: [14, 42] }, { k: 'drag', o: 0, from: [14, 42], via: [[16, 28]], to: [50, 28] }], ht: [0, 100, 260, 380],
+    tip: { zh: '前面有个台阶，搬一次水不够高。那就再搬一次！', en: 'There is a step, and one trip is not enough. So carry water again!' },
+    know: { e: '🔁', zh: '一次不够，就多搬几次，水会越来越高。', en: 'If once is not enough, do it again. The water keeps rising.', w: ['again', '再一次'] } },
+  { name: { zh: '谁会吸水', en: 'Who Soaks It Up?' },
+    shapes: [{ k: 'E', b: [74, 36, 22, 9] }, { k: 'R', b: [62, 36, 12, 9] }, { k: 'E', b: [30, 36, 32, 5] }],
+    water: [[74, 37, 22, 8]],
+    objs: [{ t: 'ball', mat: 'stone', x: 6, y: 33, r: 3, drag: true }, { t: 'sponge', x: 68, y: 30, r: 3, cap: 150 }, { t: 'ball', mat: 'wood', x: 14, y: 33, r: 3, drag: true }, { t: 'boat', mat: 'tub', x: 54, y: 39.5, w: 9, h: 3, duck: true }], nest: [28.5, 36],
+    bugs: [[48, 37], [41, 37], [34, 37]],
+    hint: [{ k: 'drag', o: 1, to: [85, 39] }, { k: 'drag', o: 1, from: [85, 39], via: [[84, 28]], to: [44, 28] }], ht: [0, 90],
+    tip: { zh: '石头、木球和海绵，谁能把水搬过来？', en: 'Stone, wooden ball or sponge. Which one can carry the water?' },
+    know: { e: '🕳️', zh: '石头和木球没有小洞洞，吸不了多少水。', en: 'Stone and wood have no big holes, so they do not soak up much.', w: ['dry', '干'] } },
+  { name: { zh: '石台上的水', en: 'Water Up High' },
+    shapes: [{ k: 'R', b: [72, 20, 28, 16] }, { k: 'E', b: [75, 22, 22, 9] }, { k: 'E', b: [20, 36, 40, 5] }],
+    water: [[75, 23, 22, 8]],
+    objs: [{ t: 'sponge', x: 64, y: 28, r: 3, cap: 190 }, { t: 'boat', mat: 'tub', x: 52, y: 39.5, w: 9, h: 3, duck: true }], nest: [18.5, 36],
+    bugs: [[43, 37], [34, 37], [26, 37]],
+    hint: [{ k: 'drag', o: 0, via: [[64, 15], [86, 15]], to: [86, 25] }, { k: 'drag', o: 0, from: [86, 25], via: [[86, 15]], to: [40, 22] }], ht: [0, 130],
+    tip: { zh: '水在高高的石台上，石头挖不动。让海绵去把水搬下来！', en: 'The water is up on a rock, and you can not dig rock. Send the sponge!' },
+    know: { e: '🪨', zh: '挖不开的地方，换个办法也能搬水。', en: 'If you can not dig, find another way to move the water.', w: ['rock', '岩石'] } },
+  { name: { zh: '大海绵和小海绵', en: 'Big Sponge, Small Sponge' },
+    shapes: [{ k: 'E', b: [4, 36, 22, 11] }, { k: 'R', b: [26, 36, 14, 11] }, { k: 'E', b: [40, 36, 42, 5] }],
+    water: [[4, 37, 22, 10]],
+    objs: [{ t: 'sponge', x: 30, y: 32, r: 1.9, cap: 40 }, { t: 'sponge', x: 36, y: 30.5, r: 3.6, cap: 200 }, { t: 'boat', mat: 'tub', x: 48, y: 39.5, w: 9, h: 3, duck: true }], nest: [83.5, 36],
+    bugs: [[58, 37], [67, 37], [76, 37]],
+    hint: [{ k: 'drag', o: 1, via: [[36, 27], [15, 27]], to: [15, 40] }, { k: 'drag', o: 1, from: [15, 40], via: [[15, 27]], to: [60, 27] }], ht: [0, 140],
+    tip: { zh: '有一块大海绵和一块小海绵。用哪块搬水更快？', en: 'A big sponge and a small sponge. Which one moves the water faster?' },
+    know: { e: '🐘', zh: '海绵越大，吸的水越多。', en: 'A bigger sponge holds more water.', w: ['big', '大'] } },
+  { name: { zh: '给井里加水', en: 'Fill the Well' },
+    shapes: [{ k: 'E', b: [6, 36, 26, 10] }, { k: 'R', b: [32, 36, 10, 10] }, { k: 'E', b: [42, 36, 14, 20] }],
+    water: [[6, 37, 26, 9], [42, 50, 14, 6]],
+    objs: [{ t: 'sponge', x: 37, y: 30, r: 3, cap: 170 }, { t: 'boat', mat: 'tub', x: 49, y: 49.5, w: 9, h: 3, duck: true }], nest: [57.5, 36],
+    bugs: [[49, 44.5], [49, 41], [49, 38]],
+    hint: [{ k: 'drag', o: 0, via: [[20, 29]], to: [20, 40] }, { k: 'drag', o: 0, from: [20, 40], via: [[20, 28]], to: [49, 28] }, { k: 'drag', o: 0, from: [49, 28], via: [[20, 28]], to: [18, 41] }, { k: 'drag', o: 0, from: [18, 41], via: [[20, 28]], to: [49, 28] }], ht: [0, 100, 260, 380],
+    tip: { zh: '鸭鸭在深深的井里。用海绵往井里加水，把它托上来！', en: 'The duckling is deep in a well. Add water with the sponge to lift the tub!' },
+    know: { e: '🪣', zh: '往井里加水，水面升高，木盆就上来了。', en: 'Add water to the well, the surface rises, and up comes the tub.', w: ['well', '井'] } },
+  { name: { zh: '水太多啦', en: 'Too Much Water' },
+    shapes: [{ k: 'D', b: [0, 10, 26, 26] }, { k: 'E', b: [3, 12, 20, 18] }, { k: 'E', b: [23, 21, 3, 9] }, { k: 'E', b: [26, 36, 54, 8] }, { k: 'R', b: [58, 32, 9, 5] }],
+    wood: [[23, 20, 3, 11]], water: [[3, 12, 20, 18]],
+    objs: [{ t: 'boat', mat: 'tub', x: 34, y: 42.5, w: 9, h: 3, duck: true }, { t: 'sponge', x: 90, y: 30, r: 3.6, cap: 260 }], nest: [81.5, 36],
+    bugs: [[46, 38], [62.5, 39.5], [74, 38.5]],
+    hint: [[[24.5, 26]], { k: 'drag', o: 1, via: [[76, 28]], to: [74, 40] }], ht: [0, 420],
+    tip: { zh: '拔掉木塞，水哗啦啦流进来，又太高了。用海绵吸掉一些！', en: 'Pull the plug and the pond fills up too high. Soak some up with the sponge!' },
+    know: { e: '⚖️', zh: '水太少浮不起来，水太多钻不过桥。', en: 'Too little water and you can not float. Too much and you can not fit.', w: ['too much', '太多'] } },
+  { name: { zh: '搬水又搬石头', en: 'Water and Stones' },
+    shapes: [{ k: 'E', b: [70, 36, 26, 11] }, { k: 'R', b: [60, 36, 10, 11] }, { k: 'E', b: [20, 36, 40, 5] }],
+    water: [[70, 37, 26, 10]],
+    objs: [{ t: 'sponge', x: 65, y: 30, r: 3.4, cap: 220 }, { t: 'boat', mat: 'tub', x: 50, y: 39, w: 10, h: 4, duck: true },
+      { t: 'ball', mat: 'stone', x: 47.6, y: 37.4, r: 2.2, m: 24, drag: true }, { t: 'ball', mat: 'stone', x: 52.4, y: 37.4, r: 2.2, m: 24, drag: true }], nest: [18.5, 36],
+    bugs: [[42, 36], [34, 36], [26, 36]],
+    hint: [{ k: 'drag', o: 0, via: [[82, 28]], to: [82, 40] }, { k: 'drag', o: 0, from: [82, 40], via: [[82, 25]], to: [34, 25] }, { k: 'drag', o: 2, to: [5, 33] }, { k: 'drag', o: 3, to: [11, 33] }], ht: [0, 110, 220, 240],
+    tip: { zh: '池塘没有水，木盆里还有重重的石头。两件事都要做哦！', en: 'The pond is dry and the tub is full of heavy stones. Fix both!' },
+    know: { e: '✌️', zh: '难的事情，一件一件来做。', en: 'When a job is hard, do one thing at a time.', w: ['one by one', '一件一件'] } },
+  { name: { zh: '海绵大力士', en: 'Super Sponge' },
+    shapes: [{ k: 'D', b: [0, 18, 24, 18] }, { k: 'E', b: [3, 20, 16, 9] }, { k: 'E', b: [19, 24, 5, 4] },
+      { k: 'R', b: [80, 20, 20, 16] }, { k: 'E', b: [83, 22, 14, 10] }, { k: 'E', b: [26, 36, 48, 9] }, { k: 'R', b: [50, 40, 24, 5] }],
+    wood: [[19, 23, 3, 6]], water: [[3, 20, 16, 9], [83, 22, 14, 10]],
+    objs: [{ t: 'sponge', x: 72, y: 22, r: 3.6, cap: 270 }, { t: 'boat', mat: 'tub', x: 37, y: 43.5, w: 9, h: 3, duck: true }], nest: [76, 36],
+    bugs: [[44, 38], [56, 36], [66, 36]],
+    hint: [[[20.5, 26]], { k: 'drag', o: 0, via: [[74, 14], [90, 14]], to: [90, 26] }, { k: 'drag', o: 0, from: [90, 26], via: [[90, 14]], to: [58, 24] }], ht: [0, 60, 240],
+    tip: { zh: '木塞后面的水不够高。右边石台上还有水，请海绵来帮忙！', en: 'The water behind the plug is not enough. There is more on the rock. Sponge to the rescue!' },
+    know: { e: '🤝', zh: '木塞和海绵一起帮忙，水就够高了。', en: 'The plug and the sponge work together to make the water deep enough.', w: ['team', '一起帮忙'] } },
+  // ===== 🧲 磁铁吸一吸 =====（magnet：沿 rail 拖；sw: true 点一下开 / 关；只吸 mat 'tin' 的铁皮船、mat 'iron' 的铁球、'm' 铁门）
+  { name: { zh: '磁铁拉船', en: 'Magnet Tugboat' },
+    shapes: [{ k: 'E', b: [14, 36, 72, 7] }],
+    water: [[14, 37, 72, 6]],
+    objs: [{ t: 'magnet', x: 24, y: 25, rail: [20, 25, 84, 25] }, { t: 'boat', mat: 'tin', x: 24, y: 38, w: 10, h: 3, duck: true }], nest: [87.5, 36],
+    bugs: [[42, 35.5], [57, 35.5], [72, 35.5]],
+    hint: [{ k: 'drag', o: 0, to: [84, 25], st: 430 }],
+    tip: { zh: '这是一只铁皮船。慢慢拖着磁铁走，船就会跟着走！', en: 'This boat is made of tin. Drag the magnet slowly and the boat follows!' },
+    know: { e: '🧲', zh: '磁铁能吸住铁，不碰到也能拉着走。', en: 'A magnet pulls iron, even without touching it.', w: ['magnet', '磁铁'] } },
+  { name: { zh: '吸走铁球', en: 'Lift the Iron Balls' },
+    shapes: [{ k: 'E', b: [14, 36, 72, 5] }],
+    water: [[14, 37.5, 72, 3.5]],
+    objs: [{ t: 'magnet', x: 92, y: 26, cap: 2, rail: [60, 26, 92, 26] }, { t: 'boat', mat: 'tub', x: 70, y: 39, w: 10, h: 4, duck: true },
+      { t: 'ball', mat: 'iron', x: 67.6, y: 37.4, r: 2.2, m: 14 }, { t: 'ball', mat: 'iron', x: 72.4, y: 37.4, r: 2.2, m: 14 }], nest: [12.5, 36],
+    bugs: [[50, 37], [35, 37], [22, 37]],
+    hint: [{ k: 'drag', o: 0, to: [70, 26] }, { k: 'drag', o: 0, from: [70, 26], to: [92, 26], st: 40 }], ht: [0, 90],
+    tip: { zh: '木盆里装着两个大铁球，沉到底了。用磁铁把铁球吸走！', en: 'Two big iron balls sank the tub. Lift them out with the magnet!' },
+    know: { e: '⚫', zh: '重重的铁球，磁铁一吸就起来了。', en: 'Iron balls are heavy, but a magnet can lift them.', w: ['iron', '铁'] } },
+  { name: { zh: '铁门开开', en: 'The Iron Door' },
+    shapes: [{ k: 'E', b: [14, 36, 72, 7] }, { k: 'R', b: [47, 29, 5, 4] }],
+    wood: [[48, 33, 3, 10, 'm']], water: [[14, 37, 34, 6], [51, 37, 35, 6]],
+    objs: [{ t: 'magnet', x: 78, y: 24, rail: [49.5, 24, 78, 24] }, { t: 'boat', mat: 'tub', x: 28, y: 38, w: 9, h: 3, duck: true }], nest: [87.5, 36],
+    bugs: [[49.5, 38], [64, 37], [76, 37]],
+    hint: [{ k: 'drag', o: 0, to: [49.5, 24] }],
+    tip: { zh: '一扇铁门挡在水中间，用手推不开。磁铁有办法！', en: 'An iron door blocks the water and you can not push it. A magnet can help!' },
+    know: { e: '🚪', zh: '铁门是铁做的，磁铁能把它吸开。', en: 'The door is iron, so the magnet can pull it open.', w: ['door', '门'] } },
+  { name: { zh: '把船拉过来', en: 'Bring the Boat Over' },
+    shapes: [{ k: 'E', b: [22, 36, 58, 7] }],
+    water: [[22, 37, 58, 6]], duck: [20, 36],
+    objs: [{ t: 'magnet', x: 42, y: 25, rail: [25, 25, 78, 25] }, { t: 'boat', mat: 'tin', x: 68, y: 38, w: 10, h: 3 }], nest: [82, 36],
+    bugs: [[42, 35], [54, 35], [66, 35]],
+    hint: [{ k: 'drag', o: 0, to: [68, 25] }, { k: 'drag', o: 0, from: [68, 25], to: [26, 25], st: 330 }, { k: 'drag', o: 0, from: [26, 25], to: [78, 25], st: 360 }], ht: [0, 40, 440],
+    tip: { zh: '小船漂得好远，鸭鸭上不去。用磁铁把铁皮船拉过来接它！', en: 'The boat is too far away. Use the magnet to bring it to the duckling!' },
+    know: { e: '👋', zh: '磁铁走到哪里，铁皮船就跟到哪里。', en: 'Wherever the magnet goes, the tin boat follows.', w: ['follow', '跟着'] } },
+  { name: { zh: '磁铁只吸铁', en: 'Only Iron Sticks' },
+    shapes: [{ k: 'E', b: [14, 36, 72, 5] }],
+    water: [[14, 37.5, 72, 3.5]],
+    objs: [{ t: 'magnet', x: 92, y: 26, rail: [60, 26, 92, 26] }, { t: 'boat', mat: 'tub', x: 70, y: 39, w: 10, h: 4, duck: true },
+      { t: 'ball', mat: 'iron', x: 72.4, y: 37.4, r: 2.2, m: 24 }, { t: 'ball', mat: 'stone', x: 67.6, y: 37.4, r: 2.2, m: 24, drag: true }], nest: [12.5, 36],
+    bugs: [[50, 37], [35, 37], [22, 37]],
+    hint: [{ k: 'drag', o: 0, to: [72, 26] }, { k: 'drag', o: 0, from: [72, 26], to: [92, 26], st: 40 }, { k: 'drag', o: 3, to: [6, 33], via: [[64, 30]], st: 15 }], ht: [0, 90, 140],
+    tip: { zh: '一个铁球，一个石头。磁铁吸不动石头，石头要用手拿！', en: 'One iron ball, one stone. The magnet ignores the stone, so move it by hand!' },
+    know: { e: '🙅', zh: '磁铁只吸铁，不吸石头，也不吸木头。', en: 'Magnets pull iron, but not stone or wood.', w: ['only', '只'] } },
+  { name: { zh: '铁球压一压', en: 'Iron Makes It Low' },
+    shapes: [{ k: 'E', b: [14, 36, 72, 8] }, { k: 'R', b: [42, 32, 9, 4] }],
+    water: [[14, 37.5, 72, 6.5]],
+    objs: [{ t: 'magnet', x: 76, y: 23, sw: true, rail: [56.5, 23, 94, 23] }, { t: 'boat', mat: 'tub', x: 68, y: 37.2, w: 10, h: 4, duck: true }, { t: 'ball', mat: 'iron', x: 93, y: 33.8, r: 2.2, m: 14 }], nest: [12.5, 36],
+    bugs: [[46.5, 38.5], [33, 37.5], [22, 37.5]],
+    hint: [{ k: 'drag', o: 0, to: [93, 23] }, { k: 'drag', o: 0, from: [93, 23], to: [56.5, 23], st: 60 }, { k: 'sw', o: 0 }], ht: [60, 130, 240],
+    tip: { zh: '用磁铁把铁球吊到木盆上面，再点一下磁铁，铁球就掉下来！', en: 'Carry the iron ball over the tub with the magnet, then tap the magnet to drop it!' },
+    know: { e: '🔘', zh: '电磁铁有开关：打开能吸铁，关上就放开。', en: 'An electromagnet has a switch: on it grabs, off it lets go.', w: ['switch', '开关'] } },
+  { name: { zh: '铁门水箱', en: 'Iron Gate Tank' },
+    shapes: [{ k: 'D', b: [0, 20, 26, 16] }, { k: 'E', b: [3, 22, 17, 13] }, { k: 'E', b: [20, 27, 6, 7] }, { k: 'E', b: [26, 36, 50, 7] }],
+    wood: [[20, 25, 3, 10, 'm']], water: [[3, 22, 17, 13]],
+    objs: [{ t: 'magnet', x: 60, y: 16.5, rail: [21.5, 16.5, 60, 16.5] }, { t: 'boat', mat: 'tub', x: 42, y: 41.5, w: 9, h: 3, duck: true }], nest: [77.5, 36],
+    bugs: [[52, 37], [61, 37], [70, 37]],
+    hint: [{ k: 'drag', o: 0, to: [21.5, 16.5] }],
+    tip: { zh: '水箱的门是铁做的。把磁铁拖到铁门上面看看！', en: 'The tank has an iron gate. Drag the magnet above it!' },
+    know: { e: '✨', zh: '隔着泥土，磁铁也能吸到铁。', en: 'A magnet can pull iron even through dirt.', w: ['pull', '拉'] } },
+  { name: { zh: '铁球掉进井', en: 'Iron in the Well' },
+    shapes: [{ k: 'E', b: [44, 36, 18, 20] }],
+    water: [[44, 47.5, 18, 8.5]],
+    objs: [{ t: 'magnet', x: 48.5, y: 22, sw: true, rail: [5, 22, 48.5, 22] }, { t: 'boat', mat: 'tub', x: 57, y: 47, w: 8, h: 3, duck: true },
+      { t: 'ball', mat: 'iron', x: 5, y: 32.5, r: 3.5, m: 6 }, { t: 'ball', mat: 'iron', x: 18, y: 32.5, r: 3.5, m: 6 }, { t: 'ball', mat: 'iron', x: 31, y: 32.5, r: 3.5, m: 6 }], nest: [63.5, 36],
+    bugs: [[55, 40], [55, 38], [55, 35]],
+    hint: [{ k: 'drag', o: 0, to: [31, 22] }, { k: 'drag', o: 0, from: [31, 22], to: [48.5, 22], st: 40 }, { k: 'sw', o: 0 }, { k: 'sw', o: 0 },
+      { k: 'drag', o: 0, from: [48.5, 22], to: [18, 22] }, { k: 'drag', o: 0, from: [18, 22], to: [48.5, 22], st: 60 }, { k: 'sw', o: 0 }, { k: 'sw', o: 0 },
+      { k: 'drag', o: 0, from: [48.5, 22], to: [5, 22] }, { k: 'drag', o: 0, from: [5, 22], to: [48.5, 22], st: 80 }, { k: 'sw', o: 0 }], ht: [0, 60, 110, 170, 180, 240, 310, 370, 380, 440, 530],
+    tip: { zh: '用磁铁把铁球吊到井上面，点一下磁铁放开，水就会升高！', en: 'Carry the iron balls over the well and tap the magnet to drop them. Up goes the water!' },
+    know: { e: '🏗️', zh: '大吊车也用磁铁，能吊起重重的铁。', en: 'Big cranes use magnets to lift heavy iron.', w: ['crane', '吊车'] } },
+  { name: { zh: '放水拉铁船', en: 'Fill and Tug' },
+    shapes: [{ k: 'D', b: [0, 18, 26, 18] }, { k: 'E', b: [3, 20, 17, 13] }, { k: 'E', b: [20, 27, 6, 5] }, { k: 'E', b: [26, 36, 50, 7] }],
+    wood: [[20, 26, 3, 7]], water: [[3, 20, 17, 13]],
+    objs: [{ t: 'magnet', x: 40, y: 25, rail: [36, 25, 76, 25] }, { t: 'boat', mat: 'tin', x: 40, y: 41.5, w: 10, h: 3, duck: true }], nest: [77.5, 36],
+    bugs: [[50, 36.5], [59, 36.5], [68, 36.5]],
+    hint: [[[21.5, 29]], { k: 'drag', o: 0, to: [76, 25], st: 200 }], ht: [0, 280],
+    tip: { zh: '铁皮船也要浮起来才好走。先放水，再用磁铁拉！', en: 'Even a tin boat needs water. Fill the pond, then tug it with the magnet!' },
+    know: { e: '🚢', zh: '铁皮船是空心的，所以铁做的船也能浮。', en: 'A tin boat is hollow inside. That is why even metal boats float.', w: ['hollow', '空心'] } },
+  { name: { zh: '磁铁大冒险', en: 'Magnet Adventure' },
+    shapes: [{ k: 'D', b: [0, 18, 24, 18] }, { k: 'E', b: [3, 19, 16, 15] }, { k: 'E', b: [19, 27, 5, 6] }, { k: 'E', b: [24, 36, 56, 7] }, { k: 'R', b: [54, 29, 5, 4] }],
+    wood: [[19, 26, 3, 8], [55, 33, 3, 10, 'm']], water: [[3, 19, 16, 15], [58, 37, 22, 6]],
+    objs: [{ t: 'magnet', x: 34, y: 24, rail: [32, 24, 78, 24] }, { t: 'boat', mat: 'tin', x: 34, y: 41.5, w: 9, h: 3, duck: true }], nest: [81.5, 36],
+    bugs: [[45, 37], [56.5, 38], [70, 37]],
+    hint: [[[20.5, 30]], { k: 'drag', o: 0, to: [78, 24], st: 280 }], ht: [0, 300],
+    tip: { zh: '先放水，再用磁铁拉着船走。磁铁还会帮你打开铁门！', en: 'Let the water in, then tug the boat along. The magnet opens the iron door too!' },
+    know: { e: '🌟', zh: '一块磁铁能做好多事：拉船、开门、吊铁球。', en: 'One magnet can tug boats, open doors and lift iron balls.', w: ['useful', '有用'] } },
+  // ===== 🌙 月亮和潮水 =====（moon：沿竖的 rail 拖，越往下离海越近，海水越高；tide：box 是哪一片海，src 是水从哪里涨进来，lo / hi 是退潮 / 涨潮的水面在第几行）
+  { name: { zh: '涨潮啦', en: 'High Tide' },
+    shapes: [{ k: 'E', b: [14, 36, 72, 8] }, { k: 'R', b: [46, 40, 14, 4] }],
+    water: [[14, 40, 72, 4]], tide: { box: [14, 30, 72, 14], src: [14, 41, 72, 3], lo: 40, hi: 37.4 },
+    objs: [{ t: 'moon', x: 7, y: 6, rail: [7, 6, 7, 25] }, { t: 'boat', mat: 'tub', x: 28, y: 40, w: 9, h: 3, duck: true }], nest: [87.5, 36],
+    bugs: [[53, 36.5], [66, 36.5], [78, 36.5]],
+    hint: [{ k: 'drag', o: 0, to: [7, 25] }],
+    tip: { zh: '礁石挡住了小船。把月亮往下拖，靠近大海，看看海水会怎么样！', en: 'Rocks block the boat. Drag the moon down, closer to the sea, and watch the water!' },
+    know: { e: '🌙', zh: '月亮拉着海水，海水会涨起来，这叫涨潮。', en: 'The moon pulls on the sea and makes it rise. That is high tide.', w: ['moon', '月亮'] } },
+  { name: { zh: '退潮啦', en: 'Low Tide' },
+    shapes: [{ k: 'E', b: [14, 36, 72, 8] }, { k: 'R', b: [44, 32, 9, 5] }],
+    water: [[14, 37.4, 72, 6.6]], tide: { box: [14, 30, 72, 14], src: [14, 41, 72, 3], lo: 40, hi: 37.4 },
+    objs: [{ t: 'moon', x: 93, y: 25, rail: [93, 6, 93, 25] }, { t: 'boat', mat: 'tub', x: 74, y: 37.5, w: 9, h: 3, duck: true }], nest: [12.5, 36],
+    bugs: [[48.5, 40], [34, 39.5], [22, 39]],
+    hint: [{ k: 'drag', o: 0, to: [93, 6] }],
+    tip: { zh: '海水太高，钻不过石桥。把月亮往上拖，离大海远一点！', en: 'The sea is too high for the bridge. Drag the moon up, away from the sea!' },
+    know: { e: '🏖️', zh: '海水退下去，叫退潮，沙滩上会露出贝壳。', en: 'When the sea goes back down, it is low tide, and shells appear on the beach.', w: ['tide', '潮水'] } },
+  { name: { zh: '先涨后退', en: 'Up, Then Down' },
+    shapes: [{ k: 'E', b: [10, 36, 76, 8] }, { k: 'R', b: [28, 40, 10, 4] }, { k: 'R', b: [60, 32, 9, 5] }],
+    water: [[10, 40, 76, 4]], tide: { box: [10, 30, 76, 14], src: [10, 41, 76, 3], lo: 40, hi: 37.4 },
+    objs: [{ t: 'moon', x: 5, y: 6, rail: [5, 6, 5, 25] }, { t: 'boat', mat: 'tub', x: 17, y: 40, w: 9, h: 3, duck: true }], nest: [87.5, 36],
+    bugs: [[33, 36.5], [48, 38], [64.5, 40]],
+    hint: [{ k: 'drag', o: 0, to: [5, 25] }, { k: 'drag', o: 0, from: [5, 25], to: [5, 6] }], ht: [0, 480],
+    tip: { zh: '先涨潮漂过礁石，再退潮钻过石桥！', en: 'High tide to float over the rocks, then low tide to go under the bridge!' },
+    know: { e: '🌊', zh: '大海每天都会涨潮，也会退潮。', en: 'Every day the sea goes up, and it goes down again.', w: ['sea', '大海'] } },
+  { name: { zh: '先退后涨', en: 'Down, Then Up' },
+    shapes: [{ k: 'E', b: [14, 36, 76, 8] }, { k: 'R', b: [62, 32, 9, 5] }, { k: 'R', b: [32, 40, 10, 4] }],
+    water: [[14, 37.4, 76, 6.6]], tide: { box: [14, 30, 76, 14], src: [14, 41, 76, 3], lo: 40, hi: 37.4 },
+    objs: [{ t: 'moon', x: 95, y: 25, rail: [95, 6, 95, 25] }, { t: 'boat', mat: 'tub', x: 82, y: 37.5, w: 9, h: 3, duck: true }], nest: [12.5, 36],
+    bugs: [[66.5, 40], [37, 36.5], [24, 37]],
+    hint: [{ k: 'drag', o: 0, to: [95, 6] }, { k: 'drag', o: 0, from: [95, 6], to: [95, 25] }], ht: [0, 480],
+    tip: { zh: '这次先遇到石桥，后遇到礁石。月亮该往哪儿拖？', en: 'This time the bridge comes first and the rocks come next. Which way should the moon go?' },
+    know: { e: '🔄', zh: '先做什么，后做什么，顺序很重要。', en: 'What you do first and what you do next matters.', w: ['next', '接下来'] } },
+  { name: { zh: '高高的码头', en: 'The Tall Dock' },
+    shapes: [{ k: 'E', b: [30, 36, 44, 6] }, { k: 'D', b: [0, 29, 30, 7] }, { k: 'D', b: [74, 29, 26, 7] }],
+    water: [[30, 39, 44, 3]], tide: { box: [30, 26, 44, 16], src: [30, 39, 44, 3], lo: 39, hi: 30.5 },
+    objs: [{ t: 'moon', x: 12, y: 5, rail: [12, 5, 12, 22] }, { t: 'boat', mat: 'tub', x: 40, y: 39, w: 9, h: 3, duck: true }], nest: [75.5, 29],
+    bugs: [[52, 34], [60, 31.5], [68, 29.5]],
+    hint: [{ k: 'drag', o: 0, to: [12, 22] }],
+    tip: { zh: '家在高高的码头上。让潮水把小船托上去！', en: 'Home is up on a tall dock. Let the tide lift the boat!' },
+    know: { e: '⚓', zh: '码头边的船，会跟着潮水升高和降低。', en: 'Boats at a dock rise and fall with the tide.', w: ['dock', '码头'] } },
+  { name: { zh: '接鸭鸭上船', en: 'Pick Up the Duckling' },
+    shapes: [{ k: 'E', b: [30, 36, 44, 6] }, { k: 'D', b: [0, 29, 30, 7] }, { k: 'D', b: [74, 29, 26, 7] }],
+    water: [[30, 39, 44, 3]], tide: { box: [30, 26, 44, 16], src: [30, 39, 44, 3], lo: 39, hi: 30.5 }, duck: [28, 29],
+    objs: [{ t: 'moon', x: 90, y: 5, rail: [90, 5, 90, 22] }, { t: 'boat', mat: 'leaf', x: 35.5, y: 39, w: 9, h: 2 }], nest: [75.5, 29],
+    bugs: [[48, 29], [57, 29], [66, 29]],
+    hint: [{ k: 'drag', o: 0, to: [90, 22] }],
+    tip: { zh: '荷叶在低低的水面上，鸭鸭跳不下去。让水涨上来接它！', en: 'The leaf is far below and the duckling can not reach it. Bring the water up!' },
+    know: { e: '🍃', zh: '水面升高，水上的东西也跟着升高。', en: 'When the water rises, everything floating on it rises too.', w: ['rise', '升高'] } },
+  { name: { zh: '潮水和石头', en: 'Tide and Stone' },
+    shapes: [{ k: 'E', b: [14, 36, 72, 9] }, { k: 'R', b: [44, 40, 12, 5] }],
+    water: [[14, 40, 72, 5]], tide: { box: [14, 30, 72, 15], src: [14, 42, 72, 3], lo: 40, hi: 37.4 },
+    objs: [{ t: 'moon', x: 93, y: 6, rail: [93, 6, 93, 25] }, { t: 'boat', mat: 'tub', x: 72, y: 41.4, w: 10, h: 4, duck: true }, { t: 'ball', mat: 'stone', x: 72, y: 39.8, r: 2.2, m: 16, drag: true }], nest: [12.5, 36],
+    bugs: [[50, 36.5], [36, 37], [23, 37]],
+    hint: [{ k: 'drag', o: 0, to: [93, 25] }, { k: 'drag', o: 2, from: [62, 37], to: [6, 33], via: [[62, 28]] }], ht: [0, 260],
+    tip: { zh: '涨了潮，木盆还是过不去？看看是不是太重了！', en: 'High tide and still stuck? Maybe the tub is too heavy!' },
+    know: { e: '🧐', zh: '水要高一点，船也要轻一点。', en: 'Higher water and a lighter boat: you need both.', w: ['think', '想一想'] } },
+  { name: { zh: '月光下扬帆', en: 'Moonlight Sailing' }, wind: true,
+    shapes: [{ k: 'E', b: [14, 36, 72, 8] }, { k: 'R', b: [46, 40, 12, 4] }],
+    water: [[14, 40, 72, 4]], tide: { box: [14, 30, 72, 14], src: [14, 41, 72, 3], lo: 40, hi: 37.4 },
+    objs: [{ t: 'moon', x: 7, y: 6, rail: [7, 6, 7, 25] }, { t: 'boat', mat: 'tub', sail: true, x: 26, y: 40, w: 10, h: 3, duck: true }], nest: [87.5, 36],
+    bugs: [[52, 35.5], [64, 35.5], [76, 35.5]],
+    hint: [{ k: 'drag', o: 0, to: [7, 25] }, { k: 'wind', p: [[14, 28], [94, 28]], n: 7, gap: 50 }], ht: [0, 200],
+    tip: { zh: '拖月亮让海水涨起来，再吹风让帆船出发！', en: 'Use the moon to raise the sea, then blow the sailboat home!' },
+    know: { e: '⛵', zh: '以前的水手，也等涨潮和有风的时候出海。', en: 'Long ago, sailors waited for high tide and good wind.', w: ['sailor', '水手'] } },
+  { name: { zh: '桥、礁石、桥', en: 'Bridge, Rocks, Bridge' },
+    shapes: [{ k: 'E', b: [6, 36, 84, 8] }, { k: 'R', b: [21, 32, 7, 5] }, { k: 'R', b: [42, 40, 8, 4] }, { k: 'R', b: [66, 32, 7, 5] }],
+    water: [[6, 37.4, 84, 6.6]], tide: { box: [6, 30, 84, 14], src: [6, 41, 84, 3], lo: 40, hi: 37.4 },
+    objs: [{ t: 'moon', x: 47, y: 25, rail: [47, 6, 47, 25] }, { t: 'boat', mat: 'tub', x: 12, y: 37.5, w: 9, h: 3, duck: true }], nest: [91.5, 36],
+    bugs: [[24.5, 40], [46, 36.5], [69.5, 40]],
+    hint: [{ k: 'drag', o: 0, to: [47, 6] }, { k: 'drag', o: 0, from: [47, 6], to: [47, 25] }, { k: 'drag', o: 0, from: [47, 25], to: [47, 6] }], ht: [0, 400, 780],
+    tip: { zh: '过桥、过礁石、再过桥。看准时候，上上下下拖月亮！', en: 'Bridge, rocks, bridge! Move the moon up and down at the right time!' },
+    know: { e: '⏰', zh: '看清楚前面是什么，再决定涨潮还是退潮。', en: 'Look ahead, then choose high tide or low tide.', w: ['look', '看'] } },
+  { name: { zh: '月光回家路', en: 'Moonlight Way Home' },
+    shapes: [{ k: 'E', b: [8, 36, 48, 8] }, { k: 'R', b: [25, 40, 10, 4] }, { k: 'R', b: [27, 6, 6, 26] }, { k: 'R', b: [56, 33, 5, 11] }, { k: 'E', b: [61, 36, 23, 8] }],
+    water: [[8, 40, 48, 4], [61, 37, 23, 7]], tide: { box: [8, 30, 48, 14], src: [8, 41, 48, 3], lo: 40, hi: 37.4 },
+    objs: [{ t: 'moon', x: 4.5, y: 6, rail: [4.5, 6, 4.5, 25] }, { t: 'boat', mat: 'tub', x: 15, y: 40, w: 9, h: 3, duck: true },
+      { t: 'balloon', x: 88, y: 23, c: 0 }, { t: 'balloon', x: 92.5, y: 23, c: 1 }, { t: 'balloon', x: 97, y: 23, c: 3 }], nest: [85.5, 36],
+    bugs: [[30, 36.5], [58.5, 27], [72, 30]],
+    hint: [{ k: 'drag', o: 0, to: [4.5, 25] }, { k: 'bal', o: 2 }, { k: 'bal', o: 3 }, { k: 'bal', o: 4 }, { k: 'bal', o: 2 }], ht: [0, 480, 495, 510, 1050],
+    tip: { zh: '最后一关啦！先涨潮漂过礁石，再系上气球飞过石墙，回家抱抱妈妈！', en: 'The last one! Float over the rocks at high tide, then fly over the wall with balloons. Home to Mommy!' },
+    know: { e: '🏡', zh: '水、风、气球、海绵、磁铁和月亮，都帮过鸭鸭。你真棒！', en: 'Water, wind, balloons, sponge, magnet and moon all helped the duckling. Well done!', w: ['home', '家'] } },
 ];
 // LEVELS-END
 
@@ -1445,12 +2001,22 @@ const WORLDS = [
     th: { sky: ['#6ec1ff', '#e2f5ff'], grass: ['#4fa83a', '#7fd35a', '#6cc84a'], tint: null, bg: 'pond' } },
   { icon: '🪵', zh: '浮还是沉', en: 'Float or Sink', sub: { zh: '木头浮、石头沉', en: 'Wood floats, stone sinks' },
     th: { sky: ['#7ccaf2', '#f0f8e6'], grass: ['#5aa040', '#8fd062', '#79c050'], tint: 'rgba(255,220,150,.06)', bg: 'reeds' } },
-  { icon: '🛶', zh: '小船装东西', en: 'Loading the Boat', sub: { zh: '重了沉低，轻了浮高', en: 'Heavy sits low, light floats high' },
+  { icon: '🛶', zh: '小船装东西', en: 'Loading the Boat', sub: { zh: '重的低，轻的高', en: 'Heavy sits low, light floats high' },
     th: { sky: ['#78c8f0', '#e6f8ff'], grass: ['#5fae45', '#93d86a', '#7cc85a'], tint: 'rgba(255,230,160,.08)', bg: 'hills' } },
-  { icon: '🚪', zh: '水闸和水车', en: 'Gates and Wheels', sub: { zh: '打开闸门，水就流过来', en: 'Open the gate, let the water through' },
+  { icon: '🚪', zh: '水闸和水车', en: 'Gates and Wheels', sub: { zh: '打开闸门放水', en: 'Open the gate, let the water through' },
     th: { sky: ['#86c6e8', '#eef7f0'], grass: ['#4c9a3c', '#78c556', '#62b048'], tint: 'rgba(120,160,120,.06)', bg: 'forest' } },
   { icon: '❄️', zh: '冬天的池塘', en: 'Winter Pond', sub: { zh: '冰化了就是水', en: 'Melted ice is water' },
     th: { sky: ['#8fb8e8', '#eef6ff'], grass: ['#e8f1fb', '#ffffff', '#d6e6f7'], tint: 'rgba(170,200,255,.22)', bg: 'snow' } },
+  { icon: '💨', zh: '风儿吹呀吹', en: 'Windy Sails', sub: { zh: '划一划，吹风', en: 'Swipe to blow' },
+    th: { sky: ['#5fb4f5', '#dff3ff'], grass: ['#4aa35a', '#86d880', '#66c468'], tint: null, bg: 'windy' } },
+  { icon: '🎈', zh: '气球小船', en: 'Balloon Boats', sub: { zh: '点一点，飞起来', en: 'Tap to fly' },
+    th: { sky: ['#8ac4ff', '#ffeef5'], grass: ['#5aa848', '#9bdc6c', '#7fcc58'], tint: 'rgba(255,190,200,.06)', bg: 'fair' } },
+  { icon: '🧽', zh: '海绵吸吸水', en: 'Super Sponge', sub: { zh: '吸水和搬水', en: 'Soak and carry' },
+    th: { sky: ['#7fd6e8', '#fff8dc'], grass: ['#5aa040', '#a2d862', '#86c850'], tint: 'rgba(255,225,120,.07)', bg: 'bubbles' } },
+  { icon: '🧲', zh: '磁铁吸一吸', en: 'Magnet Power', sub: { zh: '只吸铁', en: 'Pulls only iron' },
+    th: { sky: ['#a9c3dc', '#f6efe4'], grass: ['#5c9a4c', '#8ec46a', '#74b058'], tint: 'rgba(120,130,150,.12)', bg: 'harbor' } },
+  { icon: '🌙', zh: '月亮和潮水', en: 'Moon and Tides', sub: { zh: '涨潮和退潮', en: 'High and low tide' },
+    th: { sky: ['#1f2f66', '#7f86c4'], grass: ['#3c7a5a', '#6cb488', '#549a70'], tint: 'rgba(40,50,120,.2)', bg: 'night' } },
 ];
 WORLDS.forEach(wd => { wd.n = wd.n || 10; });
 const W0 = []; { let s = 0; for (const wd of WORLDS) { W0.push(s); s += wd.n; } }   // 每个世界的第一关前面有几关
@@ -1588,6 +2154,16 @@ const VOICE = {
     "melt": ["冰化成水啦！"],
     "cut": ["咔嚓，绳子剪断啦！"],
     "smash": ["砰，木塞被顶开啦！"],
+    "wmill": ["风车转起来，闸门打开啦！"],
+    "rain": ["下雨啦！"],
+    "tie": ["气球系好啦！"],
+    "bang": ["砰！气球破啦！"],
+    "full": ["海绵吸饱水啦！"],
+    "squeeze": ["挤一挤，水出来啦！"],
+    "stick": ["吸住啦！"],
+    "mdoor": ["铁门打开啦！"],
+    "tideup": ["涨潮啦，海水升高了！"],
+    "tidedown": ["退潮啦，海水降低了！"],
     "t1": ["池塘里没有水，小船浮不起来。点一下木塞，把水放出来！"],
     "k1": ["水来了，小船就浮起来了。"],
     "t2": ["水被泥土挡住了。用手指挖开泥土，让水流到池塘里！"],
@@ -1687,7 +2263,107 @@ const VOICE = {
     "t49": ["桥太矮，还有冰墙挡路。放石头，再化冰！"],
     "k49": ["学过的办法可以一起用。"],
     "t50": ["冬天要过去啦！化冰、放水、再放掉一点水，送鸭鸭回家！"],
-    "k50": ["春天来了，冰雪化成水，鸭鸭又能漂来漂去啦！"]
+    "k50": ["春天来了，冰雪化成水，鸭鸭又能漂来漂去啦！"],
+    "t51": ["这是一只帆船。用手指在天空里往右划，吹一阵风，把它吹回家！"],
+    "k51": ["风推着船帆，帆船就往前走。"],
+    "t52": ["往右吹，船就往右走；往左吹，船就往左走。先去拿星星，再回家吧！"],
+    "k52": ["风往哪边吹，帆船就往哪边走。"],
+    "t53": ["池塘是干的，天上有一朵大乌云。把它吹到池塘上面，让它下雨！"],
+    "k53": ["乌云里装满了小水滴，落下来就是雨。"],
+    "t54": ["闸门锁住了。对着风车吹风，风车转起来，闸门就开啦！"],
+    "k54": ["风有力气，能让风车转起来干活。"],
+    "t55": ["泥土挡住了路。先挖一条沟，再吹风让帆船开过去！"],
+    "k55": ["路通了，风才能把船送到家。"],
+    "t56": ["没有水，帆船吹不动。先拔木塞放水，再往左吹风！"],
+    "k56": ["船浮起来以后，轻轻一吹就能走。"],
+    "t57": ["水在深深的井里。一直吹风，让风车把水抽上来！"],
+    "k57": ["风车转呀转，能把井里的水抽上来。"],
+    "t58": ["船里石头太多，沉在水底，风也吹不动。先把石头拿出来！"],
+    "k58": ["轻轻的东西，风一吹就动；重重的东西吹不动。"],
+    "t59": ["前面有台阶，一朵云的雨不够。把两朵乌云都吹过来！"],
+    "k59": ["下的雨越多，池塘里的水就越高。"],
+    "t60": ["先吹风车打开闸门，等帆船浮起来，再吹帆船！"],
+    "k60": ["同样的风，能转风车，也能推帆船。"],
+    "t61": ["气球带着鸭鸭飞上了天！点一点气球，砰，让木盆慢慢落下来！"],
+    "k61": ["气球少了，拉不动木盆，木盆就落下来。"],
+    "t62": ["石墙挡住了路。点一点气球，把它们系在木盆上，飞过去！"],
+    "k62": ["气球比空气轻，会带着东西往上飞。"],
+    "t63": ["这堵墙好高！三个气球够不够？多系几个试试！"],
+    "k63": ["气球越多，飞得越高。"],
+    "t64": ["鸭鸭掉进了没有水的枯井。没有水，也有办法上来！"],
+    "k64": ["水能把木盆托起来，气球也能把木盆拉起来。"],
+    "t65": ["四个气球飞得太高，被石头挡住了。弄破一个，从中间的洞飞过去！"],
+    "k65": ["不多不少，刚刚好，才能飞过石洞。"],
+    "t66": ["有五个气球，木盆还是飞不起来。看看盆里有什么？"],
+    "k66": ["东西越重，越难飞起来。"],
+    "t67": ["今天鸭妈妈在高高的山顶上等。要系几个气球才能飞上去呢？"],
+    "k67": ["想去高的地方，就要更大的力气往上拉。"],
+    "t68": ["只有两个气球。木盆和荷叶，哪个轻，哪个飞得起来？"],
+    "k68": ["荷叶很轻，两个气球就能带它飞。"],
+    "t69": ["石头卡在盆里拿不出来，过不了浅滩。用气球把船拉轻一点！"],
+    "k69": ["气球帮忙往上拉，船就浮得高一点。"],
+    "t70": ["先高高地飞过石墙，再降低一点钻过石洞，最后落下来回家！"],
+    "k70": ["多一个气球升高，少一个气球降低。"],
+    "t71": ["把海绵拖进水里，它会吸饱水。再拖到干干的池塘上面，松开手！"],
+    "k71": ["海绵有很多小洞洞，能吸好多水。"],
+    "t72": ["桥太矮，木盆钻不过去。用海绵把水吸掉一点！"],
+    "k72": ["海绵吸走了水，水面就变低了。"],
+    "t73": ["前面有个台阶，搬一次水不够高。那就再搬一次！"],
+    "k73": ["一次不够，就多搬几次，水会越来越高。"],
+    "t74": ["石头、木球和海绵，谁能把水搬过来？"],
+    "k74": ["石头和木球没有小洞洞，吸不了多少水。"],
+    "t75": ["水在高高的石台上，石头挖不动。让海绵去把水搬下来！"],
+    "k75": ["挖不开的地方，换个办法也能搬水。"],
+    "t76": ["有一块大海绵和一块小海绵。用哪块搬水更快？"],
+    "k76": ["海绵越大，吸的水越多。"],
+    "t77": ["鸭鸭在深深的井里。用海绵往井里加水，把它托上来！"],
+    "k77": ["往井里加水，水面升高，木盆就上来了。"],
+    "t78": ["拔掉木塞，水哗啦啦流进来，又太高了。用海绵吸掉一些！"],
+    "k78": ["水太少浮不起来，水太多钻不过桥。"],
+    "t79": ["池塘没有水，木盆里还有重重的石头。两件事都要做哦！"],
+    "k79": ["难的事情，一件一件来做。"],
+    "t80": ["木塞后面的水不够高。右边石台上还有水，请海绵来帮忙！"],
+    "k80": ["木塞和海绵一起帮忙，水就够高了。"],
+    "t81": ["这是一只铁皮船。慢慢拖着磁铁走，船就会跟着走！"],
+    "k81": ["磁铁能吸住铁，不碰到也能拉着走。"],
+    "t82": ["木盆里装着两个大铁球，沉到底了。用磁铁把铁球吸走！"],
+    "k82": ["重重的铁球，磁铁一吸就起来了。"],
+    "t83": ["一扇铁门挡在水中间，用手推不开。磁铁有办法！"],
+    "k83": ["铁门是铁做的，磁铁能把它吸开。"],
+    "t84": ["小船漂得好远，鸭鸭上不去。用磁铁把铁皮船拉过来接它！"],
+    "k84": ["磁铁走到哪里，铁皮船就跟到哪里。"],
+    "t85": ["一个铁球，一个石头。磁铁吸不动石头，石头要用手拿！"],
+    "k85": ["磁铁只吸铁，不吸石头，也不吸木头。"],
+    "t86": ["用磁铁把铁球吊到木盆上面，再点一下磁铁，铁球就掉下来！"],
+    "k86": ["电磁铁有开关：打开能吸铁，关上就放开。"],
+    "t87": ["水箱的门是铁做的。把磁铁拖到铁门上面看看！"],
+    "k87": ["隔着泥土，磁铁也能吸到铁。"],
+    "t88": ["用磁铁把铁球吊到井上面，点一下磁铁放开，水就会升高！"],
+    "k88": ["大吊车也用磁铁，能吊起重重的铁。"],
+    "t89": ["铁皮船也要浮起来才好走。先放水，再用磁铁拉！"],
+    "k89": ["铁皮船是空心的，所以铁做的船也能浮。"],
+    "t90": ["先放水，再用磁铁拉着船走。磁铁还会帮你打开铁门！"],
+    "k90": ["一块磁铁能做好多事：拉船、开门、吊铁球。"],
+    "t91": ["礁石挡住了小船。把月亮往下拖，靠近大海，看看海水会怎么样！"],
+    "k91": ["月亮拉着海水，海水会涨起来，这叫涨潮。"],
+    "t92": ["海水太高，钻不过石桥。把月亮往上拖，离大海远一点！"],
+    "k92": ["海水退下去，叫退潮，沙滩上会露出贝壳。"],
+    "t93": ["先涨潮漂过礁石，再退潮钻过石桥！"],
+    "k93": ["大海每天都会涨潮，也会退潮。"],
+    "t94": ["这次先遇到石桥，后遇到礁石。月亮该往哪儿拖？"],
+    "k94": ["先做什么，后做什么，顺序很重要。"],
+    "t95": ["家在高高的码头上。让潮水把小船托上去！"],
+    "k95": ["码头边的船，会跟着潮水升高和降低。"],
+    "t96": ["荷叶在低低的水面上，鸭鸭跳不下去。让水涨上来接它！"],
+    "k96": ["水面升高，水上的东西也跟着升高。"],
+    "t97": ["涨了潮，木盆还是过不去？看看是不是太重了！"],
+    "k97": ["水要高一点，船也要轻一点。"],
+    "t98": ["拖月亮让海水涨起来，再吹风让帆船出发！"],
+    "k98": ["以前的水手，也等涨潮和有风的时候出海。"],
+    "t99": ["过桥、过礁石、再过桥。看准时候，上上下下拖月亮！"],
+    "k99": ["看清楚前面是什么，再决定涨潮还是退潮。"],
+    "t100": ["最后一关啦！先涨潮漂过礁石，再系上气球飞过石墙，回家抱抱妈妈！"],
+    "k100": ["水、风、气球、海绵、磁铁和月亮，都帮过鸭鸭。你真棒！"]
   },
   "en": {
     "start": [
@@ -1722,6 +2398,16 @@ const VOICE = {
     "melt": ["The ice melts into water!"],
     "cut": ["Snip! The rope is cut!"],
     "smash": ["Bang! The plug pops out!"],
+    "wmill": ["The windmill turns and the gate opens!"],
+    "rain": ["It's raining!"],
+    "tie": ["The balloon is tied on!"],
+    "bang": ["Bang! The balloon popped!"],
+    "full": ["The sponge is full!"],
+    "squeeze": ["Squeeze! Out comes the water!"],
+    "stick": ["It sticks!"],
+    "mdoor": ["The iron door is open!"],
+    "tideup": ["High tide! The sea is rising!"],
+    "tidedown": ["Low tide! The sea is going down!"],
     "t1": ["The pond is dry. Tap the wooden plug to let the water out!"],
     "k1": ["When the water comes, the boat floats up."],
     "w_float": ["float"],
@@ -1870,7 +2556,156 @@ const VOICE = {
     "w_together": ["together"],
     "t50": ["Winter is ending! Melt the ice, let the water in, then let a little out!"],
     "k50": ["Spring melts the snow, and the duckling can float again!"],
-    "w_spring": ["spring"]
+    "w_spring": ["spring"],
+    "t51": ["This is a sailboat. Swipe across the sky to make wind and blow it home!"],
+    "k51": ["Wind pushes the sail, and the boat moves."],
+    "w_wind": ["wind"],
+    "t52": ["Blow right to go right, blow left to go left. Get the star first, then sail home!"],
+    "k52": ["The sailboat goes the way the wind blows."],
+    "w_blow": ["blow"],
+    "t53": ["The pond is dry, but there is a big rain cloud. Blow it over the pond!"],
+    "k53": ["Dark clouds are full of tiny drops. When they fall, it rains."],
+    "w_rain": ["rain"],
+    "t54": ["The gate is locked. Blow on the windmill. When it spins, the gate opens!"],
+    "k54": ["Wind is strong. It can turn a windmill to do work."],
+    "w_windmill": ["windmill"],
+    "t55": ["Dirt is in the way. Dig a ditch first, then blow the sailboat across!"],
+    "k55": ["Clear the way, then the wind can bring the boat home."],
+    "w_sail": ["sail"],
+    "t56": ["No water, no sailing. Pull the plug first, then blow to the left!"],
+    "k56": ["Once a boat floats, even a gentle wind can move it."],
+    "w_boat": ["boat"],
+    "t57": ["The water is down in a well. Keep blowing and the windmill pumps it up!"],
+    "k57": ["A turning windmill can pump water up from a well."],
+    "w_pump": ["pump"],
+    "t58": ["Too many stones! The boat is stuck on the bottom. Take them out, then blow!"],
+    "k58": ["Wind moves light things easily. Heavy things stay put."],
+    "w_easy": ["easy"],
+    "t59": ["There is a step, and one cloud is not enough. Blow both clouds over the pond!"],
+    "k59": ["The more it rains, the higher the pond gets."],
+    "w_cloud": ["cloud"],
+    "t60": ["Blow the windmill to open the gate. When the boat floats, blow the sail!"],
+    "k60": ["The same wind can turn a windmill and push a sail."],
+    "w_strong": ["strong"],
+    "t61": ["Balloons lifted the duckling into the sky! Tap balloons to pop them and float down!"],
+    "k61": ["Fewer balloons can not hold the tub, so it comes down."],
+    "w_balloon": ["balloon"],
+    "t62": ["A stone wall is in the way. Tap the balloons to tie them on and fly over!"],
+    "k62": ["Balloons are lighter than air, so they lift things up."],
+    "w_fly": ["fly"],
+    "t63": ["This wall is tall! Are three balloons enough? Try tying on more!"],
+    "k63": ["More balloons, higher flight."],
+    "w_high": ["high"],
+    "t64": ["The duckling is in a dry well. No water? There is another way up!"],
+    "k64": ["Water can lift the tub from below. Balloons can lift it from above."],
+    "w_idea": ["idea"],
+    "t65": ["Four balloons fly too high and hit the rock. Pop just one and go through the gap!"],
+    "k65": ["Not too many, not too few. Just right gets you through."],
+    "w_through": ["through"],
+    "t66": ["Five balloons and the tub still will not fly. What is inside it?"],
+    "k66": ["The heavier it is, the harder it is to lift."],
+    "w_inside": ["inside"],
+    "t67": ["Mommy is waiting on top of the hill. How many balloons do you need?"],
+    "k67": ["To get up high, you need a stronger pull."],
+    "w_hill": ["hill"],
+    "t68": ["You only have two balloons. Tub or leaf: which is light enough to fly?"],
+    "k68": ["A leaf is so light that two balloons can lift it."],
+    "t69": ["That stone is stuck in the tub, so it drags on the rocks. Balloons can make it lighter!"],
+    "k69": ["Balloons help pull up, so the boat floats higher."],
+    "w_help": ["help"],
+    "t70": ["Fly high over the wall, drop lower to go through the gap, then land at home!"],
+    "k70": ["One more balloon goes up. One less comes down."],
+    "w_down": ["down"],
+    "t71": ["Drag the sponge into the water to fill it up. Then let go above the dry pond!"],
+    "k71": ["A sponge has lots of tiny holes that soak up water."],
+    "w_sponge": ["sponge"],
+    "t72": ["The bridge is too low. Soak up some water with the sponge!"],
+    "k72": ["The sponge takes water away, so the water gets lower."],
+    "w_soak": ["soak"],
+    "t73": ["There is a step, and one trip is not enough. So carry water again!"],
+    "k73": ["If once is not enough, do it again. The water keeps rising."],
+    "w_again": ["again"],
+    "t74": ["Stone, wooden ball or sponge. Which one can carry the water?"],
+    "k74": ["Stone and wood have no big holes, so they do not soak up much."],
+    "w_dry": ["dry"],
+    "t75": ["The water is up on a rock, and you can not dig rock. Send the sponge!"],
+    "k75": ["If you can not dig, find another way to move the water."],
+    "w_rock": ["rock"],
+    "t76": ["A big sponge and a small sponge. Which one moves the water faster?"],
+    "k76": ["A bigger sponge holds more water."],
+    "w_big": ["big"],
+    "t77": ["The duckling is deep in a well. Add water with the sponge to lift the tub!"],
+    "k77": ["Add water to the well, the surface rises, and up comes the tub."],
+    "w_well": ["well"],
+    "t78": ["Pull the plug and the pond fills up too high. Soak some up with the sponge!"],
+    "k78": ["Too little water and you can not float. Too much and you can not fit."],
+    "w_too much": ["too much"],
+    "t79": ["The pond is dry and the tub is full of heavy stones. Fix both!"],
+    "k79": ["When a job is hard, do one thing at a time."],
+    "w_one by one": ["one by one"],
+    "t80": ["The water behind the plug is not enough. There is more on the rock. Sponge to the rescue!"],
+    "k80": ["The plug and the sponge work together to make the water deep enough."],
+    "w_team": ["team"],
+    "t81": ["This boat is made of tin. Drag the magnet slowly and the boat follows!"],
+    "k81": ["A magnet pulls iron, even without touching it."],
+    "w_magnet": ["magnet"],
+    "t82": ["Two big iron balls sank the tub. Lift them out with the magnet!"],
+    "k82": ["Iron balls are heavy, but a magnet can lift them."],
+    "w_iron": ["iron"],
+    "t83": ["An iron door blocks the water and you can not push it. A magnet can help!"],
+    "k83": ["The door is iron, so the magnet can pull it open."],
+    "w_door": ["door"],
+    "t84": ["The boat is too far away. Use the magnet to bring it to the duckling!"],
+    "k84": ["Wherever the magnet goes, the tin boat follows."],
+    "w_follow": ["follow"],
+    "t85": ["One iron ball, one stone. The magnet ignores the stone, so move it by hand!"],
+    "k85": ["Magnets pull iron, but not stone or wood."],
+    "w_only": ["only"],
+    "t86": ["Carry the iron ball over the tub with the magnet, then tap the magnet to drop it!"],
+    "k86": ["An electromagnet has a switch: on it grabs, off it lets go."],
+    "w_switch": ["switch"],
+    "t87": ["The tank has an iron gate. Drag the magnet above it!"],
+    "k87": ["A magnet can pull iron even through dirt."],
+    "w_pull": ["pull"],
+    "t88": ["Carry the iron balls over the well and tap the magnet to drop them. Up goes the water!"],
+    "k88": ["Big cranes use magnets to lift heavy iron."],
+    "w_crane": ["crane"],
+    "t89": ["Even a tin boat needs water. Fill the pond, then tug it with the magnet!"],
+    "k89": ["A tin boat is hollow inside. That is why even metal boats float."],
+    "w_hollow": ["hollow"],
+    "t90": ["Let the water in, then tug the boat along. The magnet opens the iron door too!"],
+    "k90": ["One magnet can tug boats, open doors and lift iron balls."],
+    "w_useful": ["useful"],
+    "t91": ["Rocks block the boat. Drag the moon down, closer to the sea, and watch the water!"],
+    "k91": ["The moon pulls on the sea and makes it rise. That is high tide."],
+    "w_moon": ["moon"],
+    "t92": ["The sea is too high for the bridge. Drag the moon up, away from the sea!"],
+    "k92": ["When the sea goes back down, it is low tide, and shells appear on the beach."],
+    "w_tide": ["tide"],
+    "t93": ["High tide to float over the rocks, then low tide to go under the bridge!"],
+    "k93": ["Every day the sea goes up, and it goes down again."],
+    "w_sea": ["sea"],
+    "t94": ["This time the bridge comes first and the rocks come next. Which way should the moon go?"],
+    "k94": ["What you do first and what you do next matters."],
+    "w_next": ["next"],
+    "t95": ["Home is up on a tall dock. Let the tide lift the boat!"],
+    "k95": ["Boats at a dock rise and fall with the tide."],
+    "w_dock": ["dock"],
+    "t96": ["The leaf is far below and the duckling can not reach it. Bring the water up!"],
+    "k96": ["When the water rises, everything floating on it rises too."],
+    "w_rise": ["rise"],
+    "t97": ["High tide and still stuck? Maybe the tub is too heavy!"],
+    "k97": ["Higher water and a lighter boat: you need both."],
+    "w_think": ["think"],
+    "t98": ["Use the moon to raise the sea, then blow the sailboat home!"],
+    "k98": ["Long ago, sailors waited for high tide and good wind."],
+    "w_sailor": ["sailor"],
+    "t99": ["Bridge, rocks, bridge! Move the moon up and down at the right time!"],
+    "k99": ["Look ahead, then choose high tide or low tide."],
+    "w_look": ["look"],
+    "t100": ["The last one! Float over the rocks at high tide, then fly over the wall with balloons. Home to Mommy!"],
+    "k100": ["Water, wind, balloons, sponge, magnet and moon all helped the duckling. Well done!"],
+    "w_home": ["home"]
   }
 };
 // VOICE-END
@@ -1927,6 +2762,7 @@ function resize() {
 function topRow(def) {
   let t = def.surf ?? SURF;
   for (const o of def.objs || []) { t = Math.min(t, o.y - (o.t === 'cloud' ? 4 : o.t === 'mill' ? o.r + 1 : 3)); if (o.rope) t = Math.min(t, o.rope[1] - 1); if (o.rail) t = Math.min(t, o.rail[1] - 3, o.rail[3] - 3); }
+  const nb = (def.objs || []).filter(o => o.t === 'balloon').length; if (nb) t = Math.min(t, def.pick ? -2 : nb > 3 ? 1 : 14);   // 飞起来以后气球在多高
   if (def.sun) t = Math.min(t, def.sun.y - 3);
   if (def.goal === 'fluff') t = Math.min(t, 4);
   for (const sh of def.shapes) if (sh.k !== 'E' && sh.k !== 'e') t = Math.min(t, sh.b ? sh.b[1] : Math.min(...sh.c.map(c => c[1])) - sh.r);
@@ -2169,7 +3005,7 @@ const G = { mode: 'title', L: 1, def: null, w: null, vis: null, time: 0, acc: 0,
   log: [], rlog: null, ri: 0, replayStop: 0, idle: 0, hintT: -1, tut: false, drinkT: 0, saidDrink: false, saidSand: false, rockSaid: 0,
   fx: [], ptrs: new Map(), ghost: null, said: {}, litT: 0 };
 
-// 每一关开头说这一关的提示（t1…t50）；没有提示的关卡说通用的开场白
+// 每一关开头说这一关的提示（t1…t100）；没有提示的关卡说通用的开场白
 function startGroup(d) { const t = 't' + (LEVELS.indexOf(d) + 1); return VOICE[save.lang] && VOICE[save.lang][t] ? t : d.pick ? 'startPick' : 'start'; }
 function startLevel(L, replay) {
   save.world = worldOf(L);
@@ -2216,7 +3052,8 @@ function grabAt(p) {
     if (o.t === 'mirror') d = Math.hypot(p.x - o.x, p.y - o.y) - (o.len / 2 + 2);
     else if (o.t === 'boat' && o.drag && !o.duck) d = Math.max(Math.abs(p.x - o.x) - o.w / 2, Math.abs(p.y - o.y) - o.h / 2) - 1.5;
     else if (o.t === 'ball' && o.drag) d = Math.hypot(p.x - o.x, p.y - o.y) - o.r - 1.5;
-    else if (o.rail) d = o.t === 'cloud' ? Math.max(Math.abs(p.x - o.x) - o.w / 2 - 1, Math.abs(p.y - o.y) - 4) : Math.hypot(p.x - o.x, p.y - o.y) - (o.t === 'sun' ? 6 : 4.2);
+    else if (o.t === 'sponge') d = Math.hypot(p.x - o.x, p.y - o.y) - o.r - 2.2;
+    else if (o.rail) d = o.t === 'cloud' ? Math.max(Math.abs(p.x - o.x) - o.w / 2 - 1, Math.abs(p.y - o.y) - 4) : Math.hypot(p.x - o.x, p.y - o.y) - (o.t === 'sun' || o.t === 'moon' ? 6 : 4.2);
     else continue;
     if (d < bd) { bd = d; best = o; }
   }
@@ -2274,6 +3111,9 @@ cv.addEventListener('pointerdown', e => {
   if (k >= 0) { doWood(k); G.ptrs.set(e.pointerId, null); return; }
   const po = G.w.objs.find(o => popHit(o, p.x, p.y));
   if (po) { act([6, po.k]); G.ptrs.set(e.pointerId, null); return; }
+  let ba = null, bd = 2.9;   // 气球：点一下系上 / 弄破
+  for (const q of G.w.balloons) if (!q.gone) { const d = Math.hypot(p.x - q.x, (p.y - q.y) * .85); if (d < bd) { bd = d; ba = q; } }
+  if (ba) { act([8, ba.k]); G.ptrs.set(e.pointerId, null); return; }
   const o = grabAt(p);
   if (o && o.t === 'mirror') { G.ptrs.set(e.pointerId, { k: 'rot', o, af: o.a, ang: Math.atan2(p.y - o.y, p.x - o.x), p0: p, moved: false }); Snd.click(); return; }
   if (o) { G.ptrs.set(e.pointerId, { k: 'drag', o, offx: o.x - p.x, offy: o.y - p.y, lx: o.x, ly: o.y }); Snd.click(); return; }
@@ -2291,7 +3131,7 @@ cv.addEventListener('pointermove', e => {
   if (pt.k === 'swipe') swipe(pt, p);
   else if (pt.k === 'drag') {
     const o = pt.o, [x, y] = o.rail ? projRail(o, p.x + pt.offx, p.y + pt.offy) : [p.x + pt.offx, p.y + pt.offy];
-    if (Math.hypot(x - pt.lx, y - pt.ly) > .15) { if (act([2, o.k, x, y])) { pt.lx = x; pt.ly = y; } }
+    if (Math.hypot(x - pt.lx, y - pt.ly) > .15) { if (act([2, o.k, x, y])) { pt.lx = x; pt.ly = y; pt.moved = true; } }
   } else if (pt.k === 'rot') {
     // 转镜子：手指转一圈，镜子只转小半圈（离中心越近转得越慢），每 15° 有一个“咔哒”吸附点，好停在想要的角度
     const o = pt.o, dist = Math.hypot(p.x - o.x, p.y - o.y), ang = Math.atan2(p.y - o.y, p.x - o.x);
@@ -2306,6 +3146,7 @@ cv.addEventListener('pointermove', e => {
 });
 const endPtr = e => {
   const pt = G.ptrs.get(e.pointerId); G.ptrs.delete(e.pointerId);
+  if (pt && pt.k === 'drag' && !pt.moved && pt.o.sw && e.type === 'pointerup' && G.mode === 'play' && !G.won) act([9, pt.o.k]);   // 点一下磁铁：开 / 关
   if (pt && pt.k === 'rot' && !pt.moved && G.mode === 'play' && !G.won) { act([3, pt.o.k, (Math.floor(pt.o.a / 45) * 45 + 45) % 180]); Snd.clack(); }   // 点一下镜子：转到下一个 45°（0 → 45 → 90 → 135）
 };
 cv.addEventListener('pointerup', endPtr); cv.addEventListener('pointercancel', endPtr);
@@ -2362,7 +3203,14 @@ function afterStep() {
       case 'thorn': puff('spark', e.x, e.y, 8, 14); Snd.pop(); say('thorn', 4); break;
       case 'home': puff('star', e.x, e.y, 6, 8); Snd.whoosh(.6); break;
       case 'plant': puff('star', G.def.target[0], G.def.target[1], 10, 10); break;
-      case 'mill': Snd.gate(); if (e.m.gate != null) woodFx(w.wood[e.m.gate].b); sayOnce('mill', 4); break;
+      case 'mill': Snd.gate(); if (e.m.gate != null) woodFx(w.wood[e.m.gate].b); sayOnce(e.m.kind === 'water' ? 'mill' : 'wmill', 4); break;
+      case 'tie': Snd.whoosh(.8); puff('star', e.o.x, e.o.y, 4, 7); sayOnce('tie'); break;
+      case 'bang': puff('star', e.x, e.y, 10, 13); puff('spark', e.x, e.y, 8, 16); Snd.pop(); sayOnce('bang'); break;
+      case 'full': puff('drip', e.o.x, e.o.y, 6, 6); Snd.drink(); sayOnce('full'); break;
+      case 'squeeze': Snd.melt(); sayOnce('squeeze'); break;
+      case 'stick': Snd.clink(); puff('spark', e.b.x, e.b.y - e.b.r, 6, 10); sayOnce('stick'); break;
+      case 'mdoor': woodFx(w.wood[e.k].b); Snd.gate(); sayOnce('mdoor', 4); break;
+      case 'msw': Snd.clack(); break;
       case 'smash': woodFx(w.wood[e.k].b); Snd.wood(); sayOnce('smash'); break;
       case 'thud': Snd.thud(e.s); break;
       case 'cut': Snd.snip(); puff('spark', e.b.x, e.b.y - 3, 4, 8); sayOnce('cut'); break;
@@ -2371,6 +3219,9 @@ function afterStep() {
     }
   }
   w.ev.length = 0;
+  for (const pt of G.ptrs.values()) if (pt && pt.k === 'drag' && pt.o.t === 'sponge' && G.mode === 'play' && !G.won) act([2, pt.o.k, pt.o.x, pt.o.y]);   // 手指还捏着海绵：不挤水
+  if (w.clouds.some(c => c.at && c.raining)) sayOnce('rain');
+  if (w.moon && w.step > 60) { if (w.tideDir > 0) sayOnce('tideup'); else if (w.tideDir < 0) sayOnce('tidedown'); }
   for (const b of w.boats) {   // 浮起来了 / 沉下去了：说一句
     if (b.held >= w.step) continue;
     if (b.duck && b.sub > .2 && !G.said.float) sayOnce('float', 2);
@@ -2396,7 +3247,7 @@ function applyReplay() {
     else if (e[1] === 2 || e[1] === 3) { const o = w.objs[e[2]]; G.ghost = { x: o.x, y: o.y, t: G.time }; }
     else if (e[1] === 4) { G.ghost = { x: e[2], y: e[3], t: G.time }; G.fx.push({ k: 'wind', x: e[2], y: e[3], vx: e[4], vy: e[5], life: .7, t: 0 }); }
     else if (e[1] === 5) { const b = w.objs[e[2]]; G.ghost = { x: b.x, y: b.y - 4, t: G.time }; }
-    else if (e[1] === 6) { const o = w.objs[e[2]]; G.ghost = { x: o.x, y: o.y, t: G.time }; }
+    else if (e[1] === 6 || e[1] === 8 || e[1] === 9) { const o = w.objs[e[2]]; G.ghost = { x: o.x, y: o.y, t: G.time }; }
   }
 }
 function endReplay() { G.mode = 'play'; G.won = true; G.winShown = true; syncHud(); showWin(false); }
@@ -2461,6 +3312,32 @@ function drawSky(surfY, th = WORLDS[0].th, plain = false) {
     ctx.fillStyle = 'rgba(110,180,90,.3)'; ctx.beginPath(); ctx.moveTo(0, surfY);
     for (let x = 0; x <= W; x += 20) ctx.lineTo(x, surfY - u * (2.5 + 1.8 * Math.sin(x / W * 7 + 1)));
     ctx.lineTo(W, surfY); ctx.fill();
+  } else if (th.bg === 'windy') {   // 山坡上飘着风筝
+    ctx.fillStyle = 'rgba(90,170,110,.28)'; ctx.beginPath(); ctx.moveTo(0, surfY);
+    for (let x = 0; x <= W; x += 20) ctx.lineTo(x, surfY - u * (3 + 2.2 * Math.sin(x / W * 6)));
+    ctx.lineTo(W, surfY); ctx.fill();
+    ['#ff8a80', '#ffd54f', '#9575cd'].forEach((c, k) => {
+      const x = W * (.24 + k * .27) + Math.sin(t * .8 + k * 2) * u * 2, y = surfY * (.3 + (k % 2) * .16) + Math.sin(t * 1.3 + k) * u;
+      ctx.globalAlpha = .55; ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(x - u * 3, y + u * 7, x - u * 9, surfY); ctx.stroke();
+      ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(x, y - u * 1.8); ctx.lineTo(x + u * 1.3, y); ctx.lineTo(x, y + u * 1.8); ctx.lineTo(x - u * 1.3, y); ctx.fill(); ctx.globalAlpha = 1;
+    });
+  } else if (th.bg === 'fair') {   // 远处的游乐场帐篷
+    for (let k = 0; k < 6; k++) {
+      const x = (k + .5) / 6 * W, bw = u * (7 + k % 3 * 2), bh = u * (4 + k % 2 * 1.5);
+      ctx.fillStyle = 'rgba(255,255,255,.45)'; ctx.fillRect(x - bw / 2, surfY - bh, bw, bh);
+      ctx.fillStyle = k % 2 ? 'rgba(255,120,140,.3)' : 'rgba(110,150,255,.28)'; for (let j = 0; j < 3; j++) ctx.fillRect(x - bw / 2 + j * bw / 3, surfY - bh, bw / 6, bh);
+      ctx.beginPath(); ctx.moveTo(x - bw * .6, surfY - bh); ctx.lineTo(x, surfY - bh * 1.8); ctx.lineTo(x + bw * .6, surfY - bh); ctx.fill();
+    }
+  } else if (th.bg === 'bubbles') {   // 肥皂泡泡往上飘
+    ctx.lineWidth = 2;
+    for (let k = 0; k < 16; k++) { const r = u * (.7 + (k * 7 % 5) * .3), y = surfY - ((k * 71 + t * 16 * (1 + k % 3 * .4)) % (surfY + r * 2)), x = (k * 131.7) % W + Math.sin(t + k) * u; ctx.strokeStyle = 'rgba(255,255,255,.65)'; ctx.fillStyle = 'rgba(255,255,255,.14)'; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); ctx.stroke(); }
+  } else if (th.bg === 'harbor') {   // 港口的大吊车
+    ctx.strokeStyle = 'rgba(110,125,150,.28)'; ctx.lineWidth = u * .7; ctx.lineJoin = 'round';
+    for (let k = 0; k < 4; k++) { const x = W * (.14 + k * .25), h = u * (12 + k % 2 * 4); ctx.beginPath(); ctx.moveTo(x, surfY); ctx.lineTo(x, surfY - h); ctx.lineTo(x + u * 9, surfY - h); ctx.moveTo(x - u * 3, surfY - h); ctx.lineTo(x, surfY - h - u * 3); ctx.lineTo(x + u * 9, surfY - h); ctx.moveTo(x + u * 7, surfY - h); ctx.lineTo(x + u * 7, surfY - h * .6); ctx.stroke(); }
+  } else if (th.bg === 'night') {   // 星空和远处的海
+    for (let k = 0; k < 60; k++) { const x = (k * 173.3) % W, y = (k * 97.7) % (surfY * .85); ctx.fillStyle = `rgba(255,250,215,${.35 + .35 * Math.sin(t * 1.6 + k * 1.9)})`; ctx.beginPath(); ctx.arc(x, y, u * (.12 + (k % 4) * .05), 0, 7); ctx.fill(); }
+    ctx.fillStyle = 'rgba(60,80,160,.4)'; ctx.fillRect(0, surfY - u * 3, W, u * 3);
+    ctx.fillStyle = 'rgba(230,235,255,.3)'; for (let k = 0; k < 14; k++) ctx.fillRect((k * 97 + Math.sin(t * .6 + k) * u * 2) % W, surfY - u * (.6 + k % 3 * .8), u * 4, u * .15);
   } else if (th.bg === 'town') {   // 天气小镇：远处一排小房子，屋顶上有风向标
     for (let k = 0; k < 9; k++) {
       const x = (k + .3) / 9 * W + Math.sin(k * 5) * u * 2, bw = u * (4 + (k * 7 % 3)), bh = u * (3 + (k * 11 % 4));
@@ -2497,7 +3374,7 @@ function draw() {
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   if (!G.w || G.mode === 'title' || G.mode === 'select') { drawTitle(); return; }
   const u = V.sc, w = G.w, surfY = V.oy + w.surf * u, d = G.def;
-  drawSky(surfY, G.th, !!(w.sun || w.clouds.length || d.wind));
+  drawSky(surfY, G.th, !!(w.sun || w.clouds.length || d.wind || w.moon));
   if (V.port && surfY > SAFE.t + 260 && topRow(d) >= w.surf - 2) {
     ctx.font = `600 18px -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillStyle = 'rgba(40,90,140,.55)'; ctx.fillText(save.lang === 'en' ? '🔄 Turn sideways for a bigger pond' : '🔄 把平板横过来，池塘更大', W / 2, surfY * .55);
@@ -2524,6 +3401,7 @@ function draw() {
   if (w.sun) drawRays(w);
   drawNest();
   drawBoats();
+  if (w.balloons.length) drawBalloons();
   for (const f of w.fluffs) drawFluff(f);
   drawBugs();
   drawFx();
@@ -2553,6 +3431,11 @@ function drawWood() {
     if (f === 'h') {   // 薄木板：有裂纹，撞得够重才会断
       ctx.strokeStyle = 'rgba(70,40,15,.7)'; ctx.lineWidth = u * .2; ctx.beginPath();
       const cx = sx + ww / 2, cy = sy + hh / 2; ctx.moveTo(cx - ww * .3, cy - hh * .3); ctx.lineTo(cx, cy); ctx.lineTo(cx + ww * .2, cy - hh * .1); ctx.moveTo(cx, cy); ctx.lineTo(cx - ww * .05, cy + hh * .35); ctx.stroke();
+    }
+    if (f === 'm') {   // 铁门：整块都是铁
+      const g = ctx.createLinearGradient(sx, 0, sx + ww, 0); g.addColorStop(0, '#8b96a5'); g.addColorStop(.4, '#dfe6ee'); g.addColorStop(1, '#6b7584'); ctx.fillStyle = g; ctx.fillRect(sx, sy, ww, hh);
+      ctx.strokeStyle = '#475160'; ctx.lineWidth = u * .4; ctx.strokeRect(sx, sy, ww, hh);
+      ctx.fillStyle = '#475160'; for (let k = 1; k < bh; k += 2) for (const a of [.22, .78]) { ctx.beginPath(); ctx.arc(sx + ww * a, sy + k * u, u * .22, 0, 7); ctx.fill(); }
     }
     if (f === 'g') {   // 闸门：铁条
       ctx.fillStyle = '#6f7b88';
@@ -2731,6 +3614,9 @@ function drawObjs() {
         break;
       }
       case 'mill': drawMill(o, x, y); break;
+      case 'sponge': drawSponge(o, x, y); break;
+      case 'magnet': drawMagnet(o, x, y); break;
+      case 'moon': drawMoon(o, x, y); break;
       case 'ball': {
         if (o.rope) {
           const [ax, ay] = toS(o.rope[0], o.rope[1]);
@@ -2746,6 +3632,11 @@ function drawObjs() {
           ctx.strokeStyle = '#6b4423'; ctx.lineWidth = u * .3; ctx.beginPath(); ctx.moveTo(0, -r * .6); ctx.lineTo(r * .1, -r * 1.1); ctx.stroke();
           ctx.fillStyle = '#4fae45'; ctx.beginPath(); ctx.ellipse(r * .45, -r * .95, r * .4, r * .18, -.5, 0, 7); ctx.fill();
           ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.beginPath(); ctx.ellipse(-r * .4, -r * .3, r * .18, r * .28, .5, 0, 7); ctx.fill();
+        } else if (o.mat === 'iron') {   // 铁球：深色、亮亮的
+          ctx.rotate(-o.rot);
+          const g = ctx.createRadialGradient(-r * .35, -r * .4, r * .05, 0, 0, r); g.addColorStop(0, '#f4f8ff'); g.addColorStop(.25, '#8e9bb0'); g.addColorStop(1, '#2f3846');
+          ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, r, 0, 7); ctx.fill(); ctx.strokeStyle = '#222a36'; ctx.lineWidth = u * .2; ctx.stroke();
+          ctx.fillStyle = 'rgba(255,255,255,.75)'; ctx.font = `700 ${r * .8}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(save.lang === 'en' ? 'Fe' : '铁', 0, r * .12);
         } else if (o.mat === 'wood') {
           ctx.fillStyle = '#d6a064'; ctx.beginPath(); ctx.arc(0, 0, r, 0, 7); ctx.fill();
           ctx.strokeStyle = 'rgba(122,74,32,.6)'; ctx.lineWidth = u * .18; for (const k of [.35, .65]) { ctx.beginPath(); ctx.arc(0, 0, r * k, 0, 7); ctx.stroke(); }
@@ -2768,6 +3659,71 @@ function drawObjs() {
     }
     ctx.restore();
   }
+}
+function drawSponge(o, x, y) {   // 海绵：吸了水变胖、变深
+  const u = V.sc, k = o.store / o.cap, r = o.r * u * (1 + k * .16), t = G.time, sq = o.squeeze ? 1 + Math.sin(t * 22) * .1 : 1;
+  if (!G.log.some(e => e[1] === 2) && G.mode === 'play') { const q = (t * .8) % 1; ctx.strokeStyle = `rgba(255,240,140,${.8 * (1 - q)})`; ctx.lineWidth = u * .35; ctx.beginPath(); ctx.arc(x, y, r + u * (.8 + q * 3), 0, 7); ctx.stroke(); }
+  ctx.translate(x, y + Math.sin(t * 2) * u * .15); ctx.scale(sq, 2 - sq);
+  rr(ctx, -r * 1.15, -r * .8, r * 2.3, r * 1.6, r * .4);
+  ctx.fillStyle = `rgb(${255 - k * 80 | 0},${212 - k * 14 | 0},${74 + k * 90 | 0})`; ctx.fill(); ctx.strokeStyle = '#c98a12'; ctx.lineWidth = u * .28; ctx.stroke();
+  ctx.fillStyle = 'rgba(150,95,10,.35)'; for (const [px, py, pr] of [[-.8, -.45, .13], [-.3, -.58, .09], [.35, -.5, .13], [.85, -.3, .1], [-.9, .35, .1], [.85, .42, .13], [-.35, .58, .09], [.3, .6, .1]]) { ctx.beginPath(); ctx.arc(px * r, py * r, pr * r, 0, 7); ctx.fill(); }
+  ctx.fillStyle = '#5b3a10'; for (const s of [-1, 1]) { ctx.beginPath(); ctx.arc(s * r * .36, -r * .08, r * .1, 0, 7); ctx.fill(); }
+  ctx.strokeStyle = '#5b3a10'; ctx.lineWidth = r * .08; ctx.lineCap = 'round'; ctx.beginPath(); ctx.arc(0, r * .1, r * .24, .15 * Math.PI, .85 * Math.PI); ctx.stroke();
+  if (k > 0) {   // 装了多少水
+    const w2 = r * 1.7; ctx.fillStyle = 'rgba(255,255,255,.8)'; rr(ctx, -w2 / 2, -r * .8 - u * 1.3, w2, u * .8, u * .4); ctx.fill();
+    ctx.fillStyle = '#3aa0ee'; rr(ctx, -w2 / 2, -r * .8 - u * 1.3, Math.max(u * .8, w2 * k), u * .8, u * .4); ctx.fill();
+  }
+}
+function drawMagnet(o, x, y) {   // 马蹄形磁铁，开口朝下
+  const u = V.sc, t = G.time, r = u * 1.7;
+  ctx.lineCap = 'butt';
+  if (!o.off) for (let k = 0; k < 3; k++) { const q = (t * .9 + k / 3) % 1; ctx.strokeStyle = `rgba(255,120,120,${.5 * (1 - q)})`; ctx.lineWidth = u * .3; ctx.beginPath(); ctx.arc(x, y + u * 2, u * (1.8 + q * 5), .22 * Math.PI, .78 * Math.PI); ctx.stroke(); }
+  for (const [c, lw] of [['#5d1a1a', 1.75], [o.off ? '#a59a9a' : '#e53a3a', 1.35]]) { ctx.strokeStyle = c; ctx.lineWidth = u * lw; ctx.beginPath(); ctx.moveTo(x - r, y + u * 2.2); ctx.lineTo(x - r, y - u * .3); ctx.arc(x, y - u * .3, r, Math.PI, 0); ctx.lineTo(x + r, y + u * 2.2); ctx.stroke(); }
+  ctx.fillStyle = '#eef2f7'; ctx.strokeStyle = '#5b6470'; ctx.lineWidth = u * .2; for (const s of [-1, 1]) { ctx.beginPath(); ctx.rect(x + s * r - u * .75, y + u * 1.2, u * 1.5, u * 1.2); ctx.fill(); ctx.stroke(); }
+  if (o.sw) {   // 开关灯：绿 = 开，灰 = 关
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x, y - u * 2, u * 1.05, 0, 7); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = o.off ? '#9aa3ae' : '#4fcf4f'; ctx.beginPath(); ctx.arc(x, y - u * 2, u * .7, 0, 7); ctx.fill();
+  }
+}
+function drawMoon(o, x, y) {
+  const u = V.sc, k = moonK(o), r = u * 3.2, t = G.time;
+  const gl = ctx.createRadialGradient(x, y, r * .6, x, y, r * (2 + k * .6)); gl.addColorStop(0, 'rgba(255,246,200,.6)'); gl.addColorStop(1, 'rgba(255,246,200,0)');
+  ctx.fillStyle = gl; ctx.beginPath(); ctx.arc(x, y, r * (2 + k * .6), 0, 7); ctx.fill();
+  ctx.fillStyle = '#fff3c0'; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); ctx.strokeStyle = '#e8cf86'; ctx.lineWidth = u * .25; ctx.stroke();
+  ctx.fillStyle = 'rgba(214,186,110,.45)'; for (const [px, py, pr] of [[-.55, -.45, .17], [.5, -.55, .12], [.62, .35, .16], [-.35, .7, .1]]) { ctx.beginPath(); ctx.arc(x + px * r, y + py * r, pr * r, 0, 7); ctx.fill(); }
+  ctx.strokeStyle = '#8a6a3a'; ctx.lineWidth = u * .28; ctx.lineCap = 'round'; for (const s of [-1, 1]) { ctx.beginPath(); ctx.arc(x + s * r * .34, y - r * .02, r * .13, .1 * Math.PI, .9 * Math.PI); ctx.stroke(); }
+  ctx.beginPath(); ctx.arc(x, y + r * .22, r * .26, .15 * Math.PI, .85 * Math.PI); ctx.stroke();
+  ctx.fillStyle = 'rgba(255,140,140,.4)'; for (const s of [-1, 1]) { ctx.beginPath(); ctx.arc(x + s * r * .62, y + r * .22, r * .13, 0, 7); ctx.fill(); }
+  const dir = G.w.tideDir || 0;   // 正在涨 / 退：海面上的箭头
+  if (dir) { const T = G.w.def.tide.box, [ax, ay] = toS(T[0] + T[2] / 2, G.w.surf - 2.5); ctx.font = `${u * 4}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.globalAlpha = .85; ctx.fillText(dir > 0 ? '⬆️' : '⬇️', ax, ay - dir * ((t * 1.5) % 1) * u * 1.5); ctx.globalAlpha = 1; }
+}
+const BALC = ['#ff5a6e', '#ffc533', '#4fb2f5', '#7fd35a', '#b07cf0'];
+function drawBalloons() {
+  const u = V.sc, w = G.w, t = G.time;
+  for (const o of w.balloons) {
+    if (o.gone) continue;
+    const b = o.on >= 0 ? w.objs[o.on] : null, sway = Math.sin(t * 1.8 + o.k) * .3, [x, y] = toS(o.x + sway, o.y), r = u * 1.75;
+    if (!b && o.gy == null) o.gy = groundBelow(o.x0, o.y0 + 1);
+    const [ex, ey] = b ? toS(b.x + (o.x - b.x) * .25, b.y - b.h / 2) : toS(o.x0, o.gy);
+    ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = u * .18; ctx.beginPath(); ctx.moveTo(x, y + r * 1.25); ctx.quadraticCurveTo((x + ex) / 2 + u * sway * 2, (y + ey) / 2, ex, ey); ctx.stroke();
+    if (!b) {   // 架子：一块小石头压着绳子；一圈一圈提示“点我”
+      ctx.fillStyle = '#8d95a1'; ctx.beginPath(); ctx.ellipse(ex, ey - u * .3, u * .9, u * .6, 0, 0, 7); ctx.fill();
+      if (!G.log.some(e => e[1] === 8) && G.mode === 'play') { const k = (t * .8 + o.k * .2) % 1; ctx.strokeStyle = `rgba(255,240,140,${.8 * (1 - k)})`; ctx.lineWidth = u * .3; ctx.beginPath(); ctx.arc(x, y, r + u * (.4 + k * 2), 0, 7); ctx.stroke(); }
+    }
+    ctx.fillStyle = BALC[(o.c || 0) % 5]; ctx.beginPath(); ctx.ellipse(x, y, r, r * 1.2, 0, 0, 7); ctx.fill(); ctx.strokeStyle = 'rgba(0,0,0,.15)'; ctx.lineWidth = u * .15; ctx.stroke();
+    ctx.fillStyle = BALC[(o.c || 0) % 5]; ctx.beginPath(); ctx.moveTo(x, y + r * 1.1); ctx.lineTo(x - r * .22, y + r * 1.42); ctx.lineTo(x + r * .22, y + r * 1.42); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.beginPath(); ctx.ellipse(x - r * .38, y - r * .45, r * .2, r * .34, .5, 0, 7); ctx.fill();
+  }
+}
+function drawSail(b) {   // 桅杆和帆：风往哪边吹，帆就往哪边鼓
+  const u = V.sc, [x, y] = toS(b.x, b.y - b.h / 2), g = Math.max(-1, Math.min(1, (b.gust || 0) * .8 + b.vx * 2)), h = u * 9.5, bl = g * u * 3.4 + Math.sin(G.time * 2) * u * .25;
+  ctx.save(); ctx.lineJoin = 'round';
+  ctx.fillStyle = '#8a5a2b'; ctx.fillRect(x - u * .25, y - h, u * .5, h + u * .5);
+  ctx.fillStyle = '#fff'; ctx.strokeStyle = '#c9b48a'; ctx.lineWidth = u * .2;
+  ctx.beginPath(); ctx.moveTo(x - u * 3.2, y - h + u * .7); ctx.lineTo(x + u * 3.2, y - h + u * .7); ctx.quadraticCurveTo(x + u * 3.2 + bl, y - h + u * 3, x + u * 3.4, y - u * 4.2); ctx.lineTo(x - u * 3.4, y - u * 4.2); ctx.quadraticCurveTo(x - u * 3.2 + bl, y - h + u * 3, x - u * 3.2, y - h + u * .7); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#9fdcff'; ctx.fillRect(x - u * 3 + bl * .1, y - u * 5.1, u * 6, u * .7); drawStar(x + bl * .5, y - h + u * 2.7, u * 1.1, 0);
+  ctx.fillStyle = '#ff5a5a'; ctx.beginPath(); ctx.moveTo(x, y - h - u * 1.4); ctx.lineTo(x + (g < 0 ? -1 : 1) * u * 2, y - h - u * .8 + Math.sin(G.time * 6) * u * .2); ctx.lineTo(x, y - h); ctx.fill();
+  ctx.restore();
 }
 function drawMill(o, x, y) {
   const u = V.sc, r = o.r * u;
@@ -2806,7 +3762,9 @@ function hintPath(h) {
   const w = G.w;
   if (Array.isArray(h)) return { pts: h, kind: h.length === 1 ? 'tap' : 'dig' };
   const o = h.o != null ? w.objs[h.o] : null;
-  if (h.k === 'drag') return { pts: [[o.x, o.y], h.to], kind: 'drag' };
+  if (h.k === 'drag') return { pts: [h.from || [o.x, o.y], ...(h.via || []), h.to], kind: 'drag' };
+  if (h.k === 'bal') return o.gone ? { pts: [], kind: 'done' } : { pts: [[o.x, o.y]], kind: 'tap' };
+  if (h.k === 'sw') return { pts: [[o.x, o.y]], kind: 'tap' };
   if (h.k === 'rot') {
     const d = ((h.a - o.a + 270) % 180) - 90, r = o.len / 2, pts = [];
     if (Math.abs(d) < 1) return { pts: [[o.x + Math.cos(o.a * Math.PI / 180) * r, o.y + Math.sin(o.a * Math.PI / 180) * r]], kind: 'done' };
@@ -2898,6 +3856,9 @@ function drawBoat(b) {
     basin('#d6a064', '#7a4a20', '#8a96a6');
     ctx.strokeStyle = 'rgba(122,74,32,.55)'; ctx.lineWidth = u * .16;
     for (let k = -3; k <= 3; k++) { ctx.beginPath(); ctx.moveTo(k * W2 / 3.6, -H2 + u * .4); ctx.lineTo(k * W2 / 4.4, H2); ctx.stroke(); }
+  } else if (m === 'tin') {   // 铁皮船：银色，一排铆钉
+    basin('#b9c4d2', '#4f5a69', '#e2574c');
+    ctx.fillStyle = '#4f5a69'; for (let k = -3; k <= 3; k++) { ctx.beginPath(); ctx.arc(k * W2 / 4.2, H2 * .45, u * .2, 0, 7); ctx.fill(); }
   } else if (m === 'stone') {
     basin('#9ea4ae', '#5f6670', null);
     ctx.fillStyle = 'rgba(60,64,75,.3)'; for (const [px, py, pr] of [[-.5, .1, .14], [.3, .4, .1], [.6, -.1, .12], [-.1, .5, .09]]) { ctx.beginPath(); ctx.arc(px * W2, py * H2, pr * W2, 0, 7); ctx.fill(); }
@@ -2928,9 +3889,10 @@ function drawBoat(b) {
 function drawBoats() {
   const u = V.sc, w = G.w, dk = w.duck, moved = G.log.some(e => e[1] === 2);
   for (const b of w.boats) {
-    const inside = b.mat === 'tub' || b.mat === 'stone' || !b.mat;   // 盆：鸭鸭坐在盆里面（先画鸭鸭，再画盆）
+    const inside = b.mat === 'tub' || b.mat === 'tin' || b.mat === 'stone' || !b.mat;   // 盆：鸭鸭坐在盆里面（先画鸭鸭，再画盆）
     const showDuck = b.duck && !(G.homeT > .45) && !G.hop;
     const face = w.def.nest && w.def.nest[0] < b.x ? -1 : 1;
+    if (b.sail) drawSail(b);
     if (showDuck && inside) drawDuckSprite(...toS(b.x - face * .4, b.y - b.h / 2 + .45), u * 1.2, face, { flap: b.paddle });
     drawBoat(b);
     if (showDuck && !inside) drawDuckSprite(...toS(b.x - face * .4, b.y - b.h / 2 + .15), u * 1.2, face, { flap: b.paddle });
@@ -2942,7 +3904,7 @@ function drawBoats() {
   if (!dk) return;
   const nest = w.def.nest;
   if (G.hop) {   // 从岸上跳上船
-    const b = w.boats[dk.on], p = G.hop.t / .5, x = G.hop.x + (b.x - G.hop.x) * p, y = G.hop.y + (b.y - b.h / 2 - G.hop.y) * p - Math.sin(p * Math.PI) * 6;
+    const b = w.objs[dk.on], p = G.hop.t / .5, x = G.hop.x + (b.x - G.hop.x) * p, y = G.hop.y + (b.y - b.h / 2 - G.hop.y) * p - Math.sin(p * Math.PI) * 6;
     drawDuckSprite(...toS(x, y), u * 1.2, b.x >= G.hop.x ? 1 : -1, { hop: true });
   } else if (dk.on < 0) {   // 还在岸上等：头上冒一个想要小船的泡泡
     const [x, y] = toS(dk.x, dk.y), face = nest && nest[0] < dk.x ? -1 : 1;
@@ -2951,7 +3913,7 @@ function drawBoats() {
     ctx.fillStyle = 'rgba(255,255,255,.92)'; ctx.beginPath(); ctx.arc(bx, by, u * 1.7, 0, 7); ctx.fill(); ctx.beginPath(); ctx.arc(bx - face * u * 1.5, by + u * 1.6, u * .45, 0, 7); ctx.fill();
     ctx.font = `${u * 2}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('🛶', bx, by + u * .1);
   } else if (G.homeT > .45 && nest) {   // 到家了：跳进窝里，挨着妈妈
-    const b = w.boats[dk.on], p = Math.min(1, (G.homeT - .45) / .5), face = nest[0] >= b.x ? 1 : -1;
+    const b = w.objs[dk.on], p = Math.min(1, (G.homeT - .45) / .5), face = nest[0] >= b.x ? 1 : -1;
     const x0 = b.x, y0 = b.y - b.h / 2, x1 = nest[0] - face * 1.6, y1 = nest[1] - .4;
     drawDuckSprite(...toS(x0 + (x1 - x0) * p, y0 + (y1 - y0) * p - Math.sin(p * Math.PI) * 5), u * 1.2, face, { hop: p < 1 });
   }
@@ -3126,7 +4088,7 @@ function goSelect() {
   const cw = Math.max(0, Math.min(WORLDS.length - 1, save.world | 0));
   $('#wtabs').innerHTML = WORLDS.map((wd, i) => {
     let n = 0; for (let L = W0[i] + 1; L <= W0[i] + wd.n; L++) if (save.stars[L] != null) n++;
-    return `<button class="${i === cw ? 'on' : ''}" data-w="${i}">${wd.icon} ${wd[save.lang]}<small>${wd.sub[save.lang]} · ${n}/${wd.n}</small></button>`;
+    return `<button class="${i === cw ? 'on' : ''}" data-w="${i}">${wd.icon} ${wd[save.lang]}<small>${n}/${wd.n} · ${wd.sub[save.lang]}</small></button>`;
   }).join('');
   let h = '';
   for (let L = W0[cw] + 1; L <= Math.min(LEVELS.length, W0[cw] + WORLDS[cw].n); L++) {
